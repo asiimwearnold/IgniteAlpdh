@@ -4,6 +4,11 @@ import { FormEvent, useState } from "react";
 import { ArrowRight, Github, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
+function getErrorStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("status" in error)) return undefined;
+  return typeof error.status === "number" ? error.status : undefined;
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -21,8 +26,12 @@ export default function LoginPage() {
       });
       if (error) throw error;
       setMessage("Check your inbox. Your secure sign-in link is on its way.");
-    } catch {
-      setMessage("Email sign-in is not configured yet. Add the Supabase project URL and anon key, and enable email magic links in Supabase Auth.");
+    } catch (error) {
+      if (getErrorStatus(error) === 429) {
+        setMessage("Supabase has temporarily rate-limited sign-in emails. Wait before trying again, and check your inbox and spam folder for a link from an earlier attempt.");
+      } else {
+        setMessage("We couldn’t send your sign-in link. Check your Supabase Auth email settings and try again.");
+      }
     } finally {
       setBusy(false);
     }
