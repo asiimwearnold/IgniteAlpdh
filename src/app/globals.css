@@ -4,11 +4,11 @@
 
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
-html { background: #090d12; }
-body { margin: 0; background: #090d12; color: #f7f9f9; }
+html { background: #100b09; }
+body { margin: 0; background: #100b09; color: #f7f9f9; }
 button, a { -webkit-tap-highlight-color: transparent; }
-::selection { background: rgba(29,155,240,.3); }
-button:focus-visible, a:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 3px; }
+::selection { background: rgba(166,200,224,.24); }
+button:focus-visible, a:focus-visible { outline: 2px solid #a6c8e0; outline-offset: 3px; }
 
 .grid-noise {
   background-image: radial-gradient(rgba(255,255,255,.035) .7px, transparent .7px);
