@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
-  Link2, Menu, MoreHorizontal, Plus, Radio, Search, Settings2, ShieldCheck, Sparkles,
+  Github, Link2, Menu, MoreHorizontal, Plus, Radio, Search, Settings2, ShieldCheck, Sparkles,
   X,
 } from "lucide-react";
 
@@ -34,9 +34,11 @@ function Avatar({ initials, tone }: { initials: string; tone: string }) {
 
 export default function Dashboard() {
   const [mobileNav, setMobileNav] = useState(false);
-  const [connected, setConnected] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState("Everything");
+  const githubAppSlug = process.env.NEXT_PUBLIC_GITHUB_APP_SLUG;
+  const githubInstallUrl = githubAppSlug ? `https://github.com/apps/${githubAppSlug}/installations/new` : null;
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
 
   return (
@@ -60,9 +62,9 @@ export default function Dashboard() {
             <nav className="space-y-0.5">{navItems.map((item) => <button key={item.label} onClick={() => item.label === "Approvals" ? showToast("Your 2 items are ready for review") : showToast(`${item.label} is coming into focus`)} className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-[9px] text-[12px] transition ${item.active ? "bg-white/[.07] text-white" : "text-[#969aa2] hover:bg-white/[.035] hover:text-white"}`}><item.icon size={15} strokeWidth={1.8} /><span className="flex-1 text-left">{item.label}</span>{item.badge && <span className="rounded-md border border-amber/20 bg-amber/[.08] px-1.5 py-0.5 text-[10px] font-medium text-amber">{item.badge}</span>}</button>)}</nav>
           </div>
           <div className="px-3 pt-8">
-            <div className="mb-2 flex items-center justify-between px-2"><span className="text-[9px] font-semibold uppercase tracking-[1.6px] text-[#666b73]">Projects</span><button onClick={() => showToast("Connect a GitHub repository to get started")} className="rounded p-1 text-muted hover:bg-white/5 hover:text-white" aria-label="Add project"><Plus size={14} /></button></div>
+            <div className="mb-2 flex items-center justify-between px-2"><span className="text-[9px] font-semibold uppercase tracking-[1.6px] text-[#666b73]">Projects</span><button onClick={() => setConnectOpen(true)} className="rounded p-1 text-muted hover:bg-white/5 hover:text-white" aria-label="Add project"><Plus size={14} /></button></div>
             <button className="flex w-full items-center gap-3 rounded-lg bg-white/[.07] px-2.5 py-[9px] text-left text-[12px]"><div className="flex h-[19px] w-[19px] items-center justify-center rounded-[5px] border border-line bg-[#181a1d]"><GitBranch size={11} className="text-muted" /></div><span className="flex-1 font-medium">acme / platform</span><span className="h-1.5 w-1.5 rounded-full bg-emerald shadow-[0_0_8px_#43d9a3]" /></button>
-            <button onClick={() => showToast("Connect a GitHub repository to get started")} className="mt-1 flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-[11px] text-muted transition hover:bg-white/[.035] hover:text-white"><Plus size={14} />Connect a repository</button>
+            <button onClick={() => setConnectOpen(true)} className="mt-1 flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-[11px] text-muted transition hover:bg-white/[.035] hover:text-white"><Plus size={14} />Connect a repository</button>
           </div>
           <div className="mt-auto p-3">
             <div className="mb-3 rounded-xl border border-line bg-[#101215] p-3.5">
@@ -85,7 +87,7 @@ export default function Dashboard() {
           <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-7 sm:pt-10 lg:px-10">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
               <div><div className="mb-2.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[1.8px] text-[#8b949e]"><span className="h-px w-4 bg-accent" />MISSION CONTROL <span className="text-[#343a40]">/</span> WORKSPACE OVERVIEW</div><h1 className="text-[25px] font-semibold tracking-[-1px] sm:text-[30px]">Good morning, Jordan<span className="text-accent">.</span></h1><p className="mt-2 text-[12px] text-muted sm:text-[13px]">Your team is moving. Here’s the latest across your workspace.</p></div>
-              <button onClick={() => showToast("Choose a repository to start a new task")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#03111c] shadow-glow transition hover:bg-[#47a9f7]"><Plus size={14} strokeWidth={2.5} />New task</button>
+              <button onClick={() => setConnectOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#03111c] shadow-glow transition hover:bg-[#47a9f7]"><Plus size={14} strokeWidth={2.5} />New task</button>
             </div>
 
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -123,11 +125,20 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-xl border border-line bg-[#080a0c] p-4 sm:flex sm:items-center sm:justify-between sm:gap-5 sm:px-5"><div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-accent via-accent/30 to-transparent" /><div className="flex items-start gap-3"><div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-[#111316]"><Globe2 size={15} className="text-[#a6aab1]" /></div><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-[11px] font-semibold">Your agents are ready to get to know your business</h2><span className="rounded border border-accent/20 bg-accent/[.07] px-1.5 py-0.5 text-[8px] uppercase tracking-wide text-accent">Recommended</span></div><p className="mt-1.5 max-w-[550px] text-[10px] leading-relaxed text-muted">Connect your repository and let our Business Analyst build a living profile. Better context means better work from every agent.</p></div></div><button onClick={() => setConnected(true)} className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#34373c] bg-[#17191c] px-3 py-2.5 text-[10px] font-medium text-[#e0e1e3] transition hover:border-accent/40 hover:bg-[#1c1d20] sm:mt-0 sm:w-auto">{connected ? <><Check size={13} className="text-emerald" /> GitHub connected</> : <><GitPullRequest size={13} /> Connect GitHub <ArrowRight size={12} /></>}</button></div>
+            <div className="relative overflow-hidden rounded-xl border border-line bg-[#080a0c] p-4 sm:flex sm:items-center sm:justify-between sm:gap-5 sm:px-5"><div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-accent via-accent/30 to-transparent" /><div className="flex items-start gap-3"><div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-[#111316]"><Globe2 size={15} className="text-[#a6aab1]" /></div><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-[11px] font-semibold">Your agents are ready to get to know your business</h2><span className="rounded border border-accent/20 bg-accent/[.07] px-1.5 py-0.5 text-[8px] uppercase tracking-wide text-accent">Recommended</span></div><p className="mt-1.5 max-w-[550px] text-[10px] leading-relaxed text-muted">Connect your repository and let our Business Analyst build a living profile. Better context means better work from every agent.</p></div></div><button onClick={() => setConnectOpen(true)} className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#34373c] bg-[#17191c] px-3 py-2.5 text-[10px] font-medium text-[#e0e1e3] transition hover:border-accent/40 hover:bg-[#1c1d20] sm:mt-0 sm:w-auto"><Github size={14} /> Connect GitHub <ArrowRight size={12} /></button></div>
             <div className="mt-5 flex items-center justify-between text-[9px] text-[#646871]"><span>Ignite Alpha <span className="px-1 text-[#393c41]">·</span> v1.0.0</span><div className="flex items-center gap-3"><button onClick={() => showToast("Help center opened")} className="flex items-center gap-1 hover:text-white"><CircleHelp size={11} /> Help</button><button onClick={() => showToast("Everything is up to date")} className="flex items-center gap-1 hover:text-white"><span className="h-1 w-1 rounded-full bg-emerald" />Status</button></div></div>
           </div>
         </section>
       </div>
+      {connectOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+        <button onClick={() => setConnectOpen(false)} className="absolute inset-0 cursor-default" aria-label="Close repository connection dialog" />
+        <section role="dialog" aria-modal="true" aria-labelledby="connect-repo-title" className="relative z-10 w-full max-w-[480px] rounded-t-2xl border border-line bg-[#090b0e] p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+          <div className="mb-5 flex items-start justify-between gap-4"><div className="flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/[.08]"><Github size={19} className="text-accent" /></div><div><p className="mb-1 text-[9px] font-semibold uppercase tracking-[1.6px] text-accent">REPOSITORY ACCESS</p><h2 id="connect-repo-title" className="text-[17px] font-semibold tracking-tight">Connect GitHub</h2><p className="mt-1.5 text-[11px] leading-relaxed text-muted">Install the Ignite Alpha GitHub App, then choose which repository it can access.</p></div></div><button onClick={() => setConnectOpen(false)} className="rounded-lg p-2 text-muted hover:bg-white/[.06] hover:text-white" aria-label="Close dialog"><X size={16} /></button></div>
+          <div className="mb-4 space-y-3"><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/30 text-[10px] font-semibold text-accent">1</span><div><div className="text-[11px] font-medium">Install the GitHub App</div><div className="mt-1 text-[10px] leading-relaxed text-muted">GitHub will ask you to select an account and repository access.</div></div></div><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line text-[10px] font-semibold text-muted">2</span><div><div className="text-[11px] font-medium">Finish linking this workspace</div><div className="mt-1 text-[10px] leading-relaxed text-muted">This build still needs the signed GitHub setup callback and authenticated organization membership to save the installation.</div></div></div></div>
+          {githubInstallUrl ? <><a href={githubInstallUrl} target="_blank" rel="noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-[11px] font-semibold text-[#03111c] transition hover:bg-[#47a9f7]">Continue to GitHub <ArrowUpRight size={14} /></a><p className="mt-2 text-center text-[9px] leading-relaxed text-muted">This opens GitHub App installation. Repository linking will wait for the server callback to be configured.</p></> : <div className="rounded-xl border border-amber/20 bg-amber/[.06] p-3.5"><div className="text-[11px] font-medium text-amber">GitHub App setup is required</div><p className="mt-1.5 text-[10px] leading-relaxed text-[#b5a58a]">Set <code className="rounded bg-black/25 px-1 py-0.5 text-[9px]">NEXT_PUBLIC_GITHUB_APP_SLUG</code> to your GitHub App slug to enable installation. No repository access has been granted yet.</p></div>}
+          <button onClick={() => setConnectOpen(false)} className="mt-3 min-h-10 w-full rounded-lg px-4 py-2 text-[10px] font-medium text-muted hover:bg-white/[.04] hover:text-white">Cancel</button>
+        </section>
+      </div>}
       {toast && <div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-line bg-[#17191c] px-4 py-2.5 text-[11px] text-white shadow-2xl sm:bottom-6">{toast}</div>}
     </main>
   );
