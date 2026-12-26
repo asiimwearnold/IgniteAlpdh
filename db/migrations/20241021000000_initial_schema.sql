@@ -3,6 +3,16 @@ create extension if not exists pgcrypto;
 create type public.approval_status as enum ('pending', 'approved', 'rejected', 'expired');
 create type public.task_status as enum ('queued', 'running', 'awaiting_approval', 'completed', 'failed', 'cancelled');
 
+-- The Next.js server sets app.user_id inside a transaction after Supabase Auth
+-- verifies the user. The database connection string is never sent to browsers.
+create function public.current_app_user_id()
+returns uuid
+language sql
+stable
+as $$
+  select nullif(current_setting('app.user_id', true), '')::uuid;
+$$;
+
 create table public.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
@@ -11,7 +21,7 @@ create table public.organizations (
 
 create table public.memberships (
   org_id uuid not null references public.organizations(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   role text not null default 'member' check (role in ('owner', 'admin', 'member')),
   created_at timestamptz not null default now(),
   primary key (org_id, user_id)
@@ -50,7 +60,7 @@ create table public.tasks (
   request jsonb not null default '{}'::jsonb,
   result jsonb,
   inngest_event_id text unique,
-  created_by uuid references auth.users(id) on delete set null,
+  created_by uuid not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -61,8 +71,8 @@ create table public.approvals (
   task_id uuid not null references public.tasks(id) on delete cascade,
   status public.approval_status not null default 'pending',
   requested_action jsonb not null,
-  requested_for uuid references auth.users(id) on delete set null,
-  decided_by uuid references auth.users(id) on delete set null,
+  requested_for uuid,
+  decided_by uuid,
   comment text check (comment is null or length(comment) <= 4000),
   expires_at timestamptz,
   created_at timestamptz not null default now(),
@@ -77,25 +87,20 @@ create table public.message_events (
   received_at timestamptz not null default now()
 );
 
-create index tasks_org_created_idx on public.tasks (org_id, created_at desc);
-create index approvals_org_status_idx on public.approvals (org_id, status) where status = 'pending';
-create index memberships_user_idx on public.memberships (user_id, org_id);
-
 create function public.is_org_member(target_org uuid)
 returns boolean
 language sql
 stable
-security definer
-set search_path = ''
 as $$
   select exists (
     select 1 from public.memberships m
-    where m.org_id = target_org and m.user_id = (select auth.uid())
+    where m.org_id = target_org and m.user_id = public.current_app_user_id()
   );
 $$;
 
-revoke all on function public.is_org_member(uuid) from public;
-grant execute on function public.is_org_member(uuid) to authenticated;
+create index memberships_user_idx on public.memberships (user_id, org_id);
+create index tasks_org_created_idx on public.tasks (org_id, created_at desc);
+create index approvals_org_status_idx on public.approvals (org_id, status) where status = 'pending';
 
 alter table public.organizations enable row level security;
 alter table public.memberships enable row level security;
@@ -105,26 +110,52 @@ alter table public.tasks enable row level security;
 alter table public.approvals enable row level security;
 alter table public.message_events enable row level security;
 
-create policy "members can read their organizations" on public.organizations
-  for select to authenticated using (public.is_org_member(id));
-create policy "members can read org membership" on public.memberships
-  for select to authenticated using (public.is_org_member(org_id));
-create policy "members can read repositories" on public.repositories
-  for select to authenticated using (public.is_org_member(org_id));
-create policy "members can read business profiles" on public.business_profiles
-  for select to authenticated using (public.is_org_member(org_id));
-create policy "members can read tasks" on public.tasks
-  for select to authenticated using (public.is_org_member(org_id));
-create policy "members can create tasks" on public.tasks
-  for insert to authenticated with check (public.is_org_member(org_id) and created_by = (select auth.uid()));
-create policy "members can read approvals" on public.approvals
-  for select to authenticated using (public.is_org_member(org_id));
-create policy "members can decide pending approvals" on public.approvals
-  for update to authenticated
-  using (public.is_org_member(org_id) and status = 'pending')
-  with check (public.is_org_member(org_id) and decided_by = (select auth.uid()) and status in ('approved', 'rejected'));
-create policy "members can read message events" on public.message_events
-  for select to authenticated using (public.is_org_member(org_id));
+alter table public.organizations force row level security;
+alter table public.memberships force row level security;
+alter table public.repositories force row level security;
+alter table public.business_profiles force row level security;
+alter table public.tasks force row level security;
+alter table public.approvals force row level security;
+alter table public.message_events force row level security;
 
--- Writes performed by Inngest and verified Twilio/GitHub webhooks use server-only
--- service credentials. Never expose SUPABASE_SERVICE_ROLE_KEY to the browser.
+create policy organizations_select_member on public.organizations
+  for select using (public.is_org_member(id));
+create policy organizations_insert_authenticated on public.organizations
+  for insert with check (public.current_app_user_id() is not null);
+
+create policy memberships_select_self on public.memberships
+  for select using (user_id = public.current_app_user_id());
+create policy memberships_insert_owner on public.memberships
+  for insert with check (user_id = public.current_app_user_id() and role = 'owner');
+
+create policy repositories_select_member on public.repositories
+  for select using (public.is_org_member(org_id));
+create policy repositories_insert_member on public.repositories
+  for insert with check (public.is_org_member(org_id));
+create policy repositories_update_member on public.repositories
+  for update using (public.is_org_member(org_id)) with check (public.is_org_member(org_id));
+
+create policy business_profiles_select_member on public.business_profiles
+  for select using (public.is_org_member(org_id));
+create policy business_profiles_insert_member on public.business_profiles
+  for insert with check (public.is_org_member(org_id));
+create policy business_profiles_update_member on public.business_profiles
+  for update using (public.is_org_member(org_id)) with check (public.is_org_member(org_id));
+
+create policy tasks_select_member on public.tasks
+  for select using (public.is_org_member(org_id));
+create policy tasks_insert_member on public.tasks
+  for insert with check (public.is_org_member(org_id) and created_by = public.current_app_user_id());
+create policy tasks_update_member on public.tasks
+  for update using (public.is_org_member(org_id)) with check (public.is_org_member(org_id));
+
+create policy approvals_select_member on public.approvals
+  for select using (public.is_org_member(org_id));
+create policy approvals_insert_member on public.approvals
+  for insert with check (public.is_org_member(org_id));
+create policy approvals_update_pending on public.approvals
+  for update using (public.is_org_member(org_id) and status = 'pending')
+  with check (public.is_org_member(org_id) and decided_by = public.current_app_user_id() and status in ('approved', 'rejected'));
+
+create policy message_events_select_member on public.message_events
+  for select using (public.is_org_member(org_id));
