@@ -44,7 +44,7 @@ export default function LoginPage() {
       <form onSubmit={sendMagicLink} className="space-y-3.5">
         <label htmlFor="email" className="block text-[10px] font-medium text-[#c9cdd2]">Work email</label>
         <div className="flex h-11 items-center gap-2.5 rounded-lg border border-line bg-[#050608] px-3 focus-within:border-accent/60"><Mail size={15} className="text-muted" /><input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-white outline-none placeholder:text-[#555b63]" /></div>
-        <button type="submit" disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[11px] font-semibold text-[#03111c] transition hover:bg-[#47a9f7] disabled:cursor-wait disabled:opacity-60">{busy ? "Sending link…" : "Continue with email"}<ArrowRight size={14} /></button>
+        <button type="submit" disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[11px] font-semibold text-[#03111c] transition hover:bg-[#fb923c] disabled:cursor-wait disabled:opacity-60">{busy ? "Sending link…" : "Continue with email"}<ArrowRight size={14} /></button>
         {message && <p role="status" className="rounded-lg border border-line bg-white/[.025] p-3 text-[10px] leading-relaxed text-[#aeb4bc]">{message}</p>}
       </form>
       <div className="my-5 flex items-center gap-3 text-[9px] text-[#626871]"><span className="h-px flex-1 bg-line" />NEXT STEP<span className="h-px flex-1 bg-line" /></div>

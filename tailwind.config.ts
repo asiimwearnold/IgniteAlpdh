@@ -6,17 +6,17 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#030405",
-        surface: "#0a0c0f",
-        line: "#202327",
+        background: "#090d12",
+        surface: "#10161d",
+        line: "#26313b",
         muted: "#8b949e",
-        accent: { DEFAULT: "#1d9bf0", soft: "#071a28" },
+        accent: { DEFAULT: "#f97316", soft: "#26170f" },
         emerald: "#00ba7c",
         amber: "#ffad1f",
         rose: "#f4212e",
       },
       fontFamily: { sans: ["var(--font-geist-sans)", "Arial", "sans-serif"] },
-      boxShadow: { glow: "0 0 28px rgba(29,155,240,.14)" },
+      boxShadow: { glow: "0 0 26px rgba(249,115,22,.14)" },
     },
   },
   plugins: [],
