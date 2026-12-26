@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
@@ -35,11 +35,47 @@ function Avatar({ initials, tone }: { initials: string; tone: string }) {
 export default function Dashboard() {
   const [mobileNav, setMobileNav] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeView, setActiveView] = useState("Overview");
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState("Everything");
   const githubAppSlug = process.env.NEXT_PUBLIC_GITHUB_APP_SLUG;
   const githubAppConfigured = Boolean(githubAppSlug);
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
+  const navigateTo = (view: string) => {
+    setActiveView(view);
+    setMobileNav(false);
+    setSearchOpen(false);
+    setSearchQuery("");
+    if (view === "Approvals") setTab("Needs me");
+    else if (view === "Agent activity") setTab("Everything");
+    else if (view === "Overview") setTab("Everything");
+    if (view === "Integrations") setConnectOpen(true);
+    else if (view === "Overview") window.scrollTo({ top: 0, behavior: "smooth" });
+    else document.getElementById("activity")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const commands = [
+    { label: "Overview", description: "Go to workspace overview", icon: LayoutDashboard, action: () => navigateTo("Overview") },
+    { label: "Agent activity", description: "Review recent agent work", icon: Activity, action: () => navigateTo("Agent activity") },
+    { label: "Approvals", description: "Show items waiting for review", icon: ShieldCheck, action: () => navigateTo("Approvals") },
+    { label: "Integrations", description: "Manage connected services", icon: Link2, action: () => navigateTo("Integrations") },
+    { label: "Connect a repository", description: "Install the GitHub App", icon: Github, action: () => { setSearchOpen(false); setConnectOpen(true); } },
+  ].filter((command) => `${command.label} ${command.description}`.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <main className="min-h-screen bg-background text-[#f3f4f5]">
@@ -59,7 +95,7 @@ export default function Dashboard() {
           </div>
           <div className="px-3 pt-7">
             <div className="mb-2 px-2 text-[9px] font-semibold uppercase tracking-[1.6px] text-[#666b73]">Workspace</div>
-            <nav className="space-y-0.5">{navItems.map((item) => <button key={item.label} onClick={() => item.label === "Approvals" ? showToast("Your 2 items are ready for review") : showToast(`${item.label} is coming into focus`)} className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-[9px] text-[12px] transition ${item.active ? "bg-white/[.07] text-white" : "text-[#969aa2] hover:bg-white/[.035] hover:text-white"}`}><item.icon size={15} strokeWidth={1.8} /><span className="flex-1 text-left">{item.label}</span>{item.badge && <span className="rounded-md border border-amber/20 bg-amber/[.08] px-1.5 py-0.5 text-[10px] font-medium text-amber">{item.badge}</span>}</button>)}</nav>
+            <nav className="space-y-0.5">{navItems.map((item) => <button key={item.label} onClick={() => navigateTo(item.label)} aria-current={activeView === item.label ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-[9px] text-[12px] transition ${activeView === item.label ? "bg-white/[.07] text-white" : "text-[#969aa2] hover:bg-white/[.035] hover:text-white"}`}><item.icon size={15} strokeWidth={1.8} /><span className="flex-1 text-left">{item.label}</span>{item.badge && <span className="rounded-md border border-amber/20 bg-amber/[.08] px-1.5 py-0.5 text-[10px] font-medium text-amber">{item.badge}</span>}</button>)}</nav>
           </div>
           <div className="px-3 pt-8">
             <div className="mb-2 flex items-center justify-between px-2"><span className="text-[9px] font-semibold uppercase tracking-[1.6px] text-[#666b73]">Projects</span><button onClick={() => setConnectOpen(true)} className="rounded p-1 text-muted hover:bg-white/5 hover:text-white" aria-label="Add project"><Plus size={14} /></button></div>
@@ -80,8 +116,8 @@ export default function Dashboard() {
         {mobileNav && <button onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-black/60 lg:hidden" aria-label="Close menu overlay" />}
         <section className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between border-b border-line bg-background/90 px-4 backdrop-blur-md sm:px-7 lg:px-10">
-            <div className="flex items-center gap-3"><button onClick={() => setMobileNav(true)} className="rounded-md p-1.5 text-muted hover:bg-white/5 lg:hidden" aria-label="Open navigation"><Menu size={19} /></button><div className="flex items-center gap-2 text-[11px] text-muted"><span className="hidden sm:inline">Acme Studio</span><span className="hidden text-[#4b4e54] sm:inline">/</span><span className="text-[#d8dade]">Overview</span></div></div>
-            <div className="flex items-center gap-2 sm:gap-3"><button className="hidden items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-[10px] text-[#838891] hover:bg-white/[.035] sm:flex"><Search size={12} />Search <span className="ml-3 rounded border border-line px-1 py-0.5 text-[9px]">⌘ K</span></button><button onClick={() => showToast("You’re all caught up")} className="relative rounded-lg p-2 text-muted hover:bg-white/[.05] hover:text-white" aria-label="Notifications"><Bell size={16} /><span className="absolute right-[6px] top-[6px] h-1.5 w-1.5 rounded-full bg-accent ring-2 ring-background" /></button><div className="hidden h-5 w-px bg-line sm:block" /><div className="hidden items-center gap-1.5 text-[10px] text-muted sm:flex"><Radio size={12} className="text-emerald" />Live</div></div>
+            <div className="flex items-center gap-3"><button onClick={() => setMobileNav(true)} className="rounded-md p-1.5 text-muted hover:bg-white/5 lg:hidden" aria-label="Open navigation"><Menu size={19} /></button><div className="flex items-center gap-2 text-[11px] text-muted"><span className="hidden sm:inline">Acme Studio</span><span className="hidden text-[#4b4e54] sm:inline">/</span><span className="text-[#d8dade]">{activeView}</span></div></div>
+            <div className="flex items-center gap-2 sm:gap-3"><button onClick={() => { setSearchQuery(""); setSearchOpen(true); }} aria-haspopup="dialog" className="hidden items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-[10px] text-[#838891] hover:bg-white/[.035] sm:flex"><Search size={12} />Search <span className="ml-3 rounded border border-line px-1 py-0.5 text-[9px]">⌘ K</span></button><button onClick={() => showToast("No new notifications")} className="relative rounded-lg p-2 text-muted hover:bg-white/[.05] hover:text-white" aria-label="Notifications"><Bell size={16} /><span className="absolute right-[6px] top-[6px] h-1.5 w-1.5 rounded-full bg-accent ring-2 ring-background" /></button><div className="hidden h-5 w-px bg-line sm:block" /><div className="hidden items-center gap-1.5 text-[10px] text-muted sm:flex"><Radio size={12} className="text-emerald" />Live</div></div>
           </header>
 
           <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-7 sm:pt-10 lg:px-10">
@@ -114,7 +150,7 @@ export default function Dashboard() {
             </div>
 
             <div className="mb-6 grid gap-4 xl:grid-cols-[1.65fr_1fr]">
-              <div className="min-w-0 rounded-xl border border-line bg-surface"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5"><div><h2 className="text-[12px] font-semibold">Recent activity</h2><p className="mt-1 text-[9px] text-muted">What your agents have been up to</p></div><div className="flex rounded-lg border border-line bg-[#0b0c0e] p-0.5">{["Everything", "Needs me"].map((label) => <button key={label} onClick={() => setTab(label)} className={`rounded-md px-2 py-1.5 text-[9px] transition ${tab === label ? "bg-[#222428] text-white" : "text-muted hover:text-white"}`}>{label}</button>)}</div></div>
+              <div id="activity" className="min-w-0 scroll-mt-20 rounded-xl border border-line bg-surface"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5"><div><h2 className="text-[12px] font-semibold">Recent activity</h2><p className="mt-1 text-[9px] text-muted">What your agents have been up to</p></div><div className="flex rounded-lg border border-line bg-[#0b0c0e] p-0.5">{["Everything", "Needs me"].map((label) => <button key={label} onClick={() => setTab(label)} aria-pressed={tab === label} className={`rounded-md px-2 py-1.5 text-[9px] transition ${tab === label ? "bg-[#222428] text-white" : "text-muted hover:text-white"}`}>{label}</button>)}</div></div>
                 <div className="divide-y divide-line">{activities.filter((item) => tab !== "Needs me" || item.state === "amber").map((item) => <div key={item.title} className="flex items-start gap-3 px-4 py-3.5 transition hover:bg-white/[.012] sm:px-5"><Avatar initials={item.initials} tone={item.tone} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span className="text-[10px] font-semibold">{item.bot}</span><span className="text-[10px] text-muted">{item.title}</span><span className="ml-auto text-[9px] text-[#747982]">{item.time}</span></div><div className="mt-1 text-[10px] text-[#c6c8cc]">{item.detail}</div><div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-[#0c0d0f] px-1.5 py-1 text-[9px] text-[#9b9fa7]"><GitBranch size={10} className="shrink-0" /><span className="truncate">{item.branch}</span></span><span className={`inline-flex items-center gap-1 text-[9px] ${item.state === "green" ? "text-emerald" : "text-amber"}`}><span className={`h-1 w-1 rounded-full ${item.state === "green" ? "bg-emerald" : "bg-amber pulse-soft"}`} />{item.status}</span></div></div><button onClick={() => showToast(`${item.bot} task details opened`)} className="rounded p-1 text-[#737780] hover:bg-white/5 hover:text-white" aria-label={`More about ${item.title}`}><MoreHorizontal size={15} /></button></div>)}</div>
                 <button onClick={() => showToast("Showing all agent activity")} className="flex w-full items-center justify-center gap-1 border-t border-line py-3 text-[10px] text-muted transition hover:bg-white/[.02] hover:text-white">View all activity <ArrowRight size={12} /></button>
               </div>
@@ -137,6 +173,22 @@ export default function Dashboard() {
           <div className="mb-4 space-y-3"><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/30 text-[10px] font-semibold text-accent">1</span><div><div className="text-[11px] font-medium">Install the GitHub App</div><div className="mt-1 text-[10px] leading-relaxed text-muted">GitHub will ask you to select an account and repository access.</div></div></div><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line text-[10px] font-semibold text-muted">2</span><div><div className="text-[11px] font-medium">Review linked repositories</div><div className="mt-1 text-[10px] leading-relaxed text-muted">The selected repositories are imported when GitHub returns you to this workspace.</div></div></div></div>
           {githubAppConfigured ? <a href="/onboarding" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-[11px] font-semibold text-[#10151a] transition hover:bg-[#bed9ec]">Continue setup <ArrowRight size={14} /></a> : <div className="rounded-xl border border-amber/20 bg-amber/[.06] p-3.5"><div className="text-[11px] font-medium text-amber">GitHub App setup is required</div><p className="mt-1.5 text-[10px] leading-relaxed text-[#b5a58a]">Set <code className="rounded bg-black/25 px-1 py-0.5 text-[9px]">NEXT_PUBLIC_GITHUB_APP_SLUG</code> to your GitHub App slug to enable installation. No repository access has been granted yet.</p></div>}
           <button onClick={() => setConnectOpen(false)} className="mt-3 min-h-10 w-full rounded-lg px-4 py-2 text-[10px] font-medium text-muted hover:bg-white/[.04] hover:text-white">Cancel</button>
+        </section>
+      </div>}
+      {searchOpen && <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/65 px-3 pt-[12vh] backdrop-blur-sm sm:px-5">
+        <button onClick={() => setSearchOpen(false)} className="absolute inset-0 cursor-default" aria-label="Close command palette" />
+        <section role="dialog" aria-modal="true" aria-labelledby="command-palette-title" className="relative z-10 w-full max-w-[560px] overflow-hidden rounded-xl border border-line bg-[#191310] shadow-2xl">
+          <h2 id="command-palette-title" className="sr-only">Search and commands</h2>
+          <div className="flex items-center gap-3 border-b border-line px-4">
+            <Search size={16} className="shrink-0 text-muted" />
+            <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") commands[0]?.action(); }} placeholder="Search pages and actions…" className="h-12 min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-[#867870]" />
+            <button onClick={() => setSearchOpen(false)} className="rounded border border-line px-1.5 py-0.5 text-[9px] text-muted hover:text-white" aria-label="Close command palette">Esc</button>
+          </div>
+          <div className="max-h-[min(60vh,420px)] overflow-y-auto p-2">
+            <div className="px-2 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[1.5px] text-muted">Workspace</div>
+            {commands.length > 0 ? commands.map((command) => <button key={command.label} onClick={command.action} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-white/[.06] focus-visible:bg-white/[.06]"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-white/[.025]"><command.icon size={15} className="text-accent" /></span><span className="min-w-0 flex-1"><span className="block text-[11px] font-medium text-white">{command.label}</span><span className="mt-0.5 block text-[10px] text-muted">{command.description}</span></span><ArrowRight size={13} className="shrink-0 text-[#77716d]" /></button>) : <p className="px-3 py-8 text-center text-[11px] text-muted">No pages or actions match “{searchQuery}”.</p>}
+          </div>
+          <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-[9px] text-muted"><span>Ignite Alpha command palette</span><span><kbd className="rounded border border-line px-1 py-0.5">↵</kbd> to open <span className="px-1">·</span> <kbd className="rounded border border-line px-1 py-0.5">Esc</kbd> to close</span></div>
         </section>
       </div>}
       {toast && <div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-line bg-[#17191c] px-4 py-2.5 text-[11px] text-white shadow-2xl sm:bottom-6">{toast}</div>}
