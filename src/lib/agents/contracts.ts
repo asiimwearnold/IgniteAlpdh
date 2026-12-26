@@ -37,9 +37,9 @@ export interface SandboxProvider {
 }
 
 export const MODEL_ROUTING = {
-  devbot: { primary: "gemini-2.5-pro", fallback: "gpt-4o", maxTokens: 200_000 },
-  adbot: { primary: "gpt-4o", fallback: "gemini-2.5-pro", maxTokens: 80_000 },
-  socialbot: { primary: "gemini-2.5-pro", fallback: "claude-3.5-sonnet", maxTokens: 60_000 },
+  devbot: { primary: "gemini-2.5-pro", fallback: "gpt-4o", maxContextTokens: 200_000 },
+  adbot: { primary: "gpt-4o", fallback: "gemini-2.5-pro", maxContextTokens: 80_000 },
+  socialbot: { primary: "gemini-2.5-pro", fallback: "claude-3.5-sonnet", maxContextTokens: 60_000 },
 } as const;
 
 const IGNORED_PATHS = /(^|\/)(\.git|node_modules|\.next|dist|build|coverage|vendor)(\/|$)/;
