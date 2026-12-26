@@ -102,3 +102,16 @@ export const githubInstallations = pgTable("github_installations", {
   grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const integrationCredentials = pgTable("integration_credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull(),
+  name: text("name").notNull(),
+  tokenPrefix: text("token_prefix").notNull().unique(),
+  tokenHash: text("token_hash").notNull().unique(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("integration_credentials_org_idx").on(table.orgId, table.createdAt)]);

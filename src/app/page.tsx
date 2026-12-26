@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
@@ -173,6 +174,7 @@ export default function Dashboard() {
           <div className="mb-4 space-y-3"><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/30 text-[10px] font-semibold text-accent">1</span><div><div className="text-[11px] font-medium">Install the GitHub App</div><div className="mt-1 text-[10px] leading-relaxed text-muted">GitHub will ask you to select an account and repository access.</div></div></div><div className="flex gap-3 rounded-xl border border-line bg-white/[.02] p-3.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line text-[10px] font-semibold text-muted">2</span><div><div className="text-[11px] font-medium">Review linked repositories</div><div className="mt-1 text-[10px] leading-relaxed text-muted">The selected repositories are imported when GitHub returns you to this workspace.</div></div></div></div>
           {githubAppConfigured ? <a href="/onboarding" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-[11px] font-semibold text-[#10151a] transition hover:bg-[#bed9ec]">Continue setup <ArrowRight size={14} /></a> : <div className="rounded-xl border border-amber/20 bg-amber/[.06] p-3.5"><div className="text-[11px] font-medium text-amber">GitHub App setup is required</div><p className="mt-1.5 text-[10px] leading-relaxed text-[#b5a58a]">Set <code className="rounded bg-black/25 px-1 py-0.5 text-[9px]">NEXT_PUBLIC_GITHUB_APP_SLUG</code> to your GitHub App slug to enable installation. No repository access has been granted yet.</p></div>}
           <button onClick={() => setConnectOpen(false)} className="mt-3 min-h-10 w-full rounded-lg px-4 py-2 text-[10px] font-medium text-muted hover:bg-white/[.04] hover:text-white">Cancel</button>
+          <Link href="/integrations" onClick={() => setConnectOpen(false)} className="mt-1 flex min-h-10 w-full items-center justify-center rounded-lg border border-line px-4 py-2 text-[10px] font-medium text-[#d6d9de] hover:border-accent/30 hover:text-white">Connect Jarvis voice assistant</Link>
         </section>
       </div>}
       {searchOpen && <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/65 px-3 pt-[12vh] backdrop-blur-sm sm:px-5">
