@@ -1,0 +1,130 @@
+create extension if not exists pgcrypto;
+
+create type public.approval_status as enum ('pending', 'approved', 'rejected', 'expired');
+create type public.task_status as enum ('queued', 'running', 'awaiting_approval', 'completed', 'failed', 'cancelled');
+
+create table public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) between 1 and 120),
+  created_at timestamptz not null default now()
+);
+
+create table public.memberships (
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'admin', 'member')),
+  created_at timestamptz not null default now(),
+  primary key (org_id, user_id)
+);
+
+create table public.repositories (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  github_repo_id bigint not null,
+  full_name text not null,
+  default_branch text not null default 'main',
+  installation_id bigint not null,
+  created_at timestamptz not null default now(),
+  unique (org_id, github_repo_id)
+);
+
+create table public.business_profiles (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  repository_id uuid not null references public.repositories(id) on delete cascade,
+  profile jsonb not null default '{}'::jsonb check (jsonb_typeof(profile) = 'object'),
+  confidence numeric(4,3) check (confidence between 0 and 1),
+  sources text[] not null default '{}',
+  version integer not null default 1 check (version > 0),
+  updated_at timestamptz not null default now(),
+  unique (org_id, repository_id)
+);
+
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  repository_id uuid references public.repositories(id) on delete set null,
+  agent text not null check (agent in ('devbot', 'adbot', 'socialbot', 'business_analyst')),
+  status public.task_status not null default 'queued',
+  title text not null,
+  request jsonb not null default '{}'::jsonb,
+  result jsonb,
+  inngest_event_id text unique,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.approvals (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  task_id uuid not null references public.tasks(id) on delete cascade,
+  status public.approval_status not null default 'pending',
+  requested_action jsonb not null,
+  requested_for uuid references auth.users(id) on delete set null,
+  decided_by uuid references auth.users(id) on delete set null,
+  comment text check (comment is null or length(comment) <= 4000),
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+
+create table public.message_events (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  message_sid text not null unique,
+  from_number text not null,
+  received_at timestamptz not null default now()
+);
+
+create index tasks_org_created_idx on public.tasks (org_id, created_at desc);
+create index approvals_org_status_idx on public.approvals (org_id, status) where status = 'pending';
+create index memberships_user_idx on public.memberships (user_id, org_id);
+
+create function public.is_org_member(target_org uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.memberships m
+    where m.org_id = target_org and m.user_id = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.is_org_member(uuid) from public;
+grant execute on function public.is_org_member(uuid) to authenticated;
+
+alter table public.organizations enable row level security;
+alter table public.memberships enable row level security;
+alter table public.repositories enable row level security;
+alter table public.business_profiles enable row level security;
+alter table public.tasks enable row level security;
+alter table public.approvals enable row level security;
+alter table public.message_events enable row level security;
+
+create policy "members can read their organizations" on public.organizations
+  for select to authenticated using (public.is_org_member(id));
+create policy "members can read org membership" on public.memberships
+  for select to authenticated using (public.is_org_member(org_id));
+create policy "members can read repositories" on public.repositories
+  for select to authenticated using (public.is_org_member(org_id));
+create policy "members can read business profiles" on public.business_profiles
+  for select to authenticated using (public.is_org_member(org_id));
+create policy "members can read tasks" on public.tasks
+  for select to authenticated using (public.is_org_member(org_id));
+create policy "members can create tasks" on public.tasks
+  for insert to authenticated with check (public.is_org_member(org_id) and created_by = (select auth.uid()));
+create policy "members can read approvals" on public.approvals
+  for select to authenticated using (public.is_org_member(org_id));
+create policy "members can decide pending approvals" on public.approvals
+  for update to authenticated
+  using (public.is_org_member(org_id) and status = 'pending')
+  with check (public.is_org_member(org_id) and decided_by = (select auth.uid()) and status in ('approved', 'rejected'));
+create policy "members can read message events" on public.message_events
+  for select to authenticated using (public.is_org_member(org_id));
+
+-- Writes performed by Inngest and verified Twilio/GitHub webhooks use server-only
+-- service credentials. Never expose SUPABASE_SERVICE_ROLE_KEY to the browser.
