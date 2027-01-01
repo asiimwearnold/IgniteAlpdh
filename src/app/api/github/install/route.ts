@@ -12,7 +12,7 @@ const requestSchema = z.object({ orgId: z.string().uuid() });
 
 export async function POST(request: Request) {
   const config = getGitHubAppConfig();
-  if (!config) return NextResponse.json({ error: "GitHub App ID, slug, private key, and a 32-character state secret must be configured." }, { status: 503 });
+  if (!config) return NextResponse.json({ error: "GitHub App ID, slug, private key, client ID, client secret, and a 32-character state secret must be configured." }, { status: 503 });
 
   const body = requestSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Invalid organization." }, { status: 400 });

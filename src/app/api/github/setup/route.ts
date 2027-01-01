@@ -5,6 +5,7 @@ import { getDatabase } from "@/lib/db/client";
 import { githubInstallStates, githubInstallations, repositories } from "@/lib/db/schema";
 import { createGitHubApp, getGitHubAppConfig } from "@/lib/github/app";
 import { verifyInstallState } from "@/lib/github/install-state";
+import { listUserInstallationRepositories } from "@/lib/github/user-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const installationIdSchema = z.coerce.number().int().positive();
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest) {
   const config = getGitHubAppConfig();
   const installationId = installationIdSchema.safeParse(query.get("installation_id"));
   const state = query.get("state");
-  if (!config || !installationId.success || !state) return NextResponse.redirect(new URL("/onboarding?github=invalid", request.url));
+  const code = query.get("code");
+  if (!config || !installationId.success || !state || !code) return NextResponse.redirect(new URL("/onboarding?github=invalid", request.url));
 
   const payload = verifyInstallState(state, config.stateSecret);
   if (!payload) return NextResponse.redirect(new URL("/onboarding?github=expired", request.url));
@@ -47,17 +49,7 @@ export async function GET(request: NextRequest) {
     const accountLogin = account && "login" in account ? account.login : account?.slug;
     if (!accountLogin) return NextResponse.redirect(new URL("/onboarding?github=invalid", request.url));
 
-    const installationOctokit = await app.getInstallationOctokit(installationId.data);
-    const githubRepos: Array<{ id: number; full_name: string; default_branch: string | null }> = [];
-    for (let page = 1; page <= 30; page += 1) {
-      const { data } = await installationOctokit.request("GET /installation/repositories", { per_page: 100, page });
-      githubRepos.push(...data.repositories.map((repository) => ({
-        id: Number(repository.id),
-        full_name: repository.full_name,
-        default_branch: repository.default_branch,
-      })));
-      if (data.repositories.length < 100) break;
-    }
+    const githubRepos = await listUserInstallationRepositories(config, code, installationId.data);
     if (githubRepos.length === 0) return NextResponse.redirect(new URL("/onboarding?github=no-repositories", request.url));
 
     const repositoryRows = githubRepos.map((repository) => ({

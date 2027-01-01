@@ -24,7 +24,11 @@ export async function middleware(request: NextRequest) {
     },
   });
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.redirect(new URL("/login", request.url));
+  if (error || !user) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
+  }
   return response;
 }
 

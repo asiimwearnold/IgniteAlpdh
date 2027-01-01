@@ -7,6 +7,8 @@ const appEnvSchema = z.object({
   appSlug: z.string().regex(/^[a-zA-Z0-9-]+$/),
   privateKey: z.string().min(1),
   stateSecret: z.string().min(32),
+  clientId: z.string().min(1),
+  clientSecret: z.string().min(1),
 });
 
 export function getGitHubAppConfig() {
@@ -15,6 +17,8 @@ export function getGitHubAppConfig() {
     appSlug: process.env.NEXT_PUBLIC_GITHUB_APP_SLUG,
     privateKey: process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n"),
     stateSecret: process.env.GITHUB_APP_STATE_SECRET,
+    clientId: process.env.GITHUB_APP_CLIENT_ID,
+    clientSecret: process.env.GITHUB_APP_CLIENT_SECRET,
   });
   if (!parsed.success) return null;
   return parsed.data;

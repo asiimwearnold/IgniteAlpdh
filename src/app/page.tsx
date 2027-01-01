@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
@@ -14,7 +15,7 @@ type IconType = typeof Activity;
 const navItems: { label: string; icon: IconType; badge?: string; active?: boolean }[] = [
   { label: "Overview", icon: LayoutDashboard, active: true },
   { label: "Agent activity", icon: Activity },
-  { label: "Approvals", icon: ShieldCheck, badge: "2" },
+  { label: "Approvals", icon: ShieldCheck },
   { label: "Integrations", icon: Link2 },
 ];
 
@@ -34,6 +35,7 @@ function Avatar({ initials, tone }: { initials: string; tone: string }) {
 }
 
 export default function Dashboard() {
+  const router = useRouter();
   const [mobileNav, setMobileNav] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -45,6 +47,18 @@ export default function Dashboard() {
   const githubAppConfigured = Boolean(githubAppSlug);
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
   const navigateTo = (view: string) => {
+    if (view === "Approvals") {
+      router.push("/approvals");
+      setMobileNav(false);
+      setSearchOpen(false);
+      return;
+    }
+    if (view === "Agent activity") {
+      router.push("/tasks");
+      setMobileNav(false);
+      setSearchOpen(false);
+      return;
+    }
     setActiveView(view);
     setMobileNav(false);
     setSearchOpen(false);
@@ -124,7 +138,7 @@ export default function Dashboard() {
           <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-7 sm:pt-10 lg:px-10">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
               <div><div className="mb-2.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[1.8px] text-[#8b949e]"><span className="h-px w-4 bg-accent" />MISSION CONTROL <span className="text-[#343a40]">/</span> WORKSPACE OVERVIEW</div><h1 className="text-[25px] font-semibold tracking-[-1px] sm:text-[30px]">Good morning, Jordan<span className="text-accent">.</span></h1><p className="mt-2 text-[12px] text-muted sm:text-[13px]">Your team is moving. Here’s the latest across your workspace.</p></div>
-              <button onClick={() => setConnectOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />New task</button>
+              <button onClick={() => router.push("/tasks")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />New task</button>
             </div>
 
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -158,7 +172,7 @@ export default function Dashboard() {
 
               <div className="rounded-xl border border-line bg-surface"><div className="flex items-center justify-between border-b border-line px-4 py-3.5 sm:px-5"><div><h2 className="text-[12px] font-semibold">Your GrockBots</h2><p className="mt-1 text-[9px] text-muted">Specialists on your team</p></div><button onClick={() => showToast("Manage your agents in settings")} className="rounded-md p-1.5 text-muted hover:bg-white/5 hover:text-white" aria-label="Manage bots"><MoreHorizontal size={16} /></button></div>
                 <div className="divide-y divide-line">{[{ name: "DevBot", role: "Engineering", initials: "D", color: "blue", task: "Working on billing retries", status: "Working", live: true }, { name: "AdBot", role: "Growth & ads", initials: "A", color: "violet", task: "Ready for a new task", status: "Standby", live: false }, { name: "SocialBot", role: "Social media", initials: "S", color: "green", task: "Draft ready for your review", status: "Needs you", live: true }].map((bot) => <div key={bot.name} className="flex items-center gap-3 px-4 py-3 sm:px-5"><Avatar initials={bot.initials} tone={bot.color} /><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><span className="text-[10px] font-semibold">{bot.name}</span><span className="text-[9px] text-muted">· {bot.role}</span></div><div className="mt-1 truncate text-[9px] text-[#858a92]">{bot.task}</div></div><span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-1.5 py-1 text-[9px] ${bot.status === "Needs you" ? "border-amber/15 bg-amber/[.06] text-amber" : bot.live ? "border-emerald/15 bg-emerald/[.05] text-emerald" : "border-line bg-white/[.025] text-[#8b9098]"}`}><span className={`h-1 w-1 rounded-full ${bot.status === "Needs you" ? "bg-amber" : bot.live ? "bg-emerald" : "bg-[#777b82]"}`} />{bot.status}</span></div>)}</div>
-                <button onClick={() => showToast("Your agents are ready for a new task")} className="flex w-full items-center justify-center gap-1.5 border-t border-line py-3 text-[10px] text-muted transition hover:bg-white/[.02] hover:text-white"><Plus size={12} />Assign a task</button>
+                <button onClick={() => router.push("/tasks")} className="flex w-full items-center justify-center gap-1.5 border-t border-line py-3 text-[10px] text-muted transition hover:bg-white/[.02] hover:text-white"><Plus size={12} />Assign a task</button>
               </div>
             </div>
 

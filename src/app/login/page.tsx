@@ -20,9 +20,11 @@ export default function LoginPage() {
     setMessage("");
     try {
       const supabase = createSupabaseBrowserClient();
+      const requestedNext = new URLSearchParams(window.location.search).get("next");
+      const next = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/onboarding";
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
       });
       if (error) throw error;
       setMessage("Check your inbox. Your secure sign-in link is on its way.");

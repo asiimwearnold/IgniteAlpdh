@@ -28,11 +28,10 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const migrationFiles = [
-  "20241021000000_initial_schema.sql",
-  "20241022000000_tenant_integrity_and_approvals.sql",
-  "20241023000000_github_app_installations.sql",
-];
+const migrationFiles = fs
+  .readdirSync(path.join(projectRoot, "db", "migrations"))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
 
 const sql = postgres(databaseUrl, {
   ssl: "require",
