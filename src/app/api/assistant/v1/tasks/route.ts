@@ -1,11 +1,10 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db/client";
 import { repositories, tasks } from "@/lib/db/schema";
 import { authenticateIntegrationRequest } from "@/lib/integrations/authenticate";
-import { inngest } from "@/lib/inngest/client";
+import { ANALYST_REQUESTED, inngest } from "@/lib/inngest/client";
 
 const createTaskSchema = z.object({
   agent: z.enum(["devbot", "adbot", "socialbot", "business_analyst"]),
@@ -45,15 +44,11 @@ export async function POST(request: Request) {
   if (!credential) return unauthorized();
   const body = createTaskSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Provide a supported agent, a title, a prompt, and an optional linked repository." }, { status: 400 });
-  if (body.data.agent !== "devbot") {
-    return NextResponse.json({ error: "DevBot is the first enabled agent. Other agent runtimes will be added after this workflow is complete." }, { status: 501 });
-  }
-  if (!body.data.repositoryId) {
-    return NextResponse.json({ error: "DevBot tasks must target a linked GitHub repository." }, { status: 400 });
-  }
+
+  const isAnalyst = body.data.agent === "business_analyst";
+  if (isAnalyst && !body.data.repositoryId) return NextResponse.json({ error: "business_analyst needs a repositoryId." }, { status: 400 });
 
   try {
-    const taskId = randomUUID();
     const task = await getDatabase().transaction(async (transaction) => {
       await transaction.execute(sql`select set_config('app.user_id', ${credential.userId}, true)`);
       if (body.data.repositoryId) {
@@ -62,11 +57,9 @@ export async function POST(request: Request) {
         if (!repository) return null;
       }
       const [created] = await transaction.insert(tasks).values({
-        id: taskId,
         orgId: credential.orgId,
         createdBy: credential.userId,
         agent: body.data.agent,
-        inngestEventId: taskId,
         title: body.data.title,
         repositoryId: body.data.repositoryId,
         request: { prompt: body.data.prompt, source: "jarvis" },
@@ -74,31 +67,19 @@ export async function POST(request: Request) {
       return created;
     });
     if (!task) return NextResponse.json({ error: "The repository is not linked to this workspace." }, { status: 404 });
+    if (!isAnalyst) {
+      return NextResponse.json({ task, execution: "not_configured", message: "The task is saved, but this agent has no worker yet." }, { status: 202 });
+    }
     try {
-      await inngest.send({
-        id: task.id,
-        name: "ignite/task.created",
-        data: { taskId: task.id, orgId: credential.orgId, userId: credential.userId },
-      });
+      await inngest.send({ id: task.id, name: ANALYST_REQUESTED, data: { taskId: task.id, orgId: credential.orgId, userId: credential.userId } });
     } catch {
       await getDatabase().transaction(async (transaction) => {
         await transaction.execute(sql`select set_config('app.user_id', ${credential.userId}, true)`);
-        await transaction.update(tasks).set({
-          status: "failed",
-          result: { error: "queue_unavailable", message: "Inngest did not accept the task event." },
-          updatedAt: new Date(),
-        }).where(and(eq(tasks.id, task.id), eq(tasks.orgId, credential.orgId), eq(tasks.status, "queued")));
+        await transaction.update(tasks).set({ status: "failed", updatedAt: new Date() }).where(eq(tasks.id, task.id));
       });
-      return NextResponse.json({
-        task,
-        error: "The task could not be queued. Check Inngest connectivity and submit it again.",
-      }, { status: 503 });
+      return NextResponse.json({ error: "The task could not be sent to the worker." }, { status: 503 });
     }
-    return NextResponse.json({
-      task,
-      execution: "queued",
-      message: "DevBot will analyze the linked repository and request approval before any code execution.",
-    }, { status: 202 });
+    return NextResponse.json({ task, execution: "queued" }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "Could not queue the task." }, { status: 500 });
   }

@@ -59,6 +59,10 @@ Restart Jarvis after adding the server. The adapter sends the bearer token only 
 
 The adapter should keep the bearer token in its local secret store, send it only to the configured Ignite host, and return task IDs/statuses to Jarvis. Keep spoken task creation separate from approval: voice can ask the user to open the Ignite approval page, but must never change an approval or merge a PR.
 
+## Business analyst worker
+
+`business_analyst` tasks require a `repositoryId` and run through Inngest (`/api/inngest`). Set `LLM_API_KEY`, `LLM_BASE_URL` (the OpenAI-compatible base URL of your provider) and `LLM_MODEL`. Locally, set `INNGEST_DEV=1` and run `npx inngest-cli@latest dev -u http://localhost:3000/api/inngest`. In production, set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. The worker sends selected repository files to your model provider. The other agents have no worker yet, and the notes below apply to them.
+
 ## Current boundary
 
 The API bridge and credential management are implemented. This repository does not yet contain the Inngest agent worker functions, so newly submitted tasks are persisted as `queued` but are not executed. Jarvis voice conversations work independently in Jarvis; this API makes Ignite task tools available to a local adapter. Once the workers exist, task submission should publish a durable Inngest event using the task ID as its idempotency key.

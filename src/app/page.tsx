@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
@@ -19,11 +18,12 @@ const navItems: { label: string; icon: IconType; badge?: string; active?: boolea
   { label: "Integrations", icon: Link2 },
 ];
 
-const activities = [
-  { bot: "DevBot", initials: "D", tone: "blue", title: "Prepared a pull request", detail: "Refactor billing webhook retries", time: "4m ago", branch: "devbot/billing-retries", status: "Awaiting review", state: "amber" },
-  { bot: "SocialBot", initials: "S", tone: "violet", title: "Drafted a launch thread", detail: "Product launch · 6 posts", time: "18m ago", branch: "Campaign / launch-week", status: "Ready to approve", state: "amber" },
-  { bot: "DevBot", initials: "D", tone: "blue", title: "Merged dependency updates", detail: "3 packages · checks passed", time: "1h ago", branch: "devbot/dependency-refresh", status: "Shipped", state: "green" },
-];
+type Data = {
+  error?: string; email?: string; org?: { name: string }; repo?: { fullName: string } | null; pending?: number;
+  tasks?: { id: string; agent: string; title: string; status: string; createdAt: string }[];
+  totals?: { status: string; total: number }[];
+  profile?: { profile: { value_proposition: string; target_audience: string; tech_stack: string[] }; confidence: number } | null;
+};
 
 function Mark({ small = false }: { small?: boolean }) {
   return <div className={`relative flex shrink-0 items-center justify-center rounded-xl bg-accent text-[#10151a] shadow-glow ${small ? "h-8 w-8 rounded-[10px]" : "h-9 w-9"}`}><span className="text-[19px] font-black italic leading-none">i</span><span className="absolute right-[7px] top-[6px] h-[5px] w-[5px] rounded-full bg-[#10151a]" /></div>;
@@ -35,7 +35,6 @@ function Avatar({ initials, tone }: { initials: string; tone: string }) {
 }
 
 export default function Dashboard() {
-  const router = useRouter();
   const [mobileNav, setMobileNav] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -45,20 +44,18 @@ export default function Dashboard() {
   const [tab, setTab] = useState("Everything");
   const githubAppSlug = process.env.NEXT_PUBLIC_GITHUB_APP_SLUG;
   const githubAppConfigured = Boolean(githubAppSlug);
+  const [data, setData] = useState<Data>({});
+  const load = () => fetch("/api/dashboard").then((r) => r.json()).then(setData).catch(() => setData({ error: "Could not load your workspace." }));
+  useEffect(() => { void load(); const timer = window.setInterval(load, 10_000); return () => window.clearInterval(timer); }, []);
+  const workspace = data.org?.name ?? "No workspace yet";
+  const total = (status: string) => data.totals?.find((row) => row.status === status)?.total ?? 0;
+  const analyse = async () => {
+    const response = await fetch("/api/dashboard", { method: "POST" });
+    showToast(response.ok ? "Analysis started" : (await response.json().catch(() => ({}))).error ?? "Could not start the analysis");
+    void load();
+  };
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
   const navigateTo = (view: string) => {
-    if (view === "Approvals") {
-      router.push("/approvals");
-      setMobileNav(false);
-      setSearchOpen(false);
-      return;
-    }
-    if (view === "Agent activity") {
-      router.push("/tasks");
-      setMobileNav(false);
-      setSearchOpen(false);
-      return;
-    }
     setActiveView(view);
     setMobileNav(false);
     setSearchOpen(false);
@@ -104,7 +101,7 @@ export default function Dashboard() {
           <div className="px-3 pt-5">
             <button className="flex w-full items-center gap-2 rounded-lg border border-line bg-white/[.025] px-3 py-2.5 text-left hover:border-white/15">
               <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#242629] text-[10px] font-bold text-white">A</div>
-              <div className="min-w-0 flex-1"><div className="truncate text-[12px] font-medium">Acme Studio</div><div className="mt-0.5 text-[10px] text-muted">Free workspace</div></div>
+              <div className="min-w-0 flex-1"><div className="truncate text-[12px] font-medium">{workspace}</div></div>
               <ChevronDown size={14} className="text-muted" />
             </button>
           </div>
@@ -114,65 +111,50 @@ export default function Dashboard() {
           </div>
           <div className="px-3 pt-8">
             <div className="mb-2 flex items-center justify-between px-2"><span className="text-[9px] font-semibold uppercase tracking-[1.6px] text-[#666b73]">Projects</span><button onClick={() => setConnectOpen(true)} className="rounded p-1 text-muted hover:bg-white/5 hover:text-white" aria-label="Add project"><Plus size={14} /></button></div>
-            <button className="flex w-full items-center gap-3 rounded-lg bg-white/[.07] px-2.5 py-[9px] text-left text-[12px]"><div className="flex h-[19px] w-[19px] items-center justify-center rounded-[5px] border border-line bg-[#181a1d]"><GitBranch size={11} className="text-muted" /></div><span className="flex-1 font-medium">acme / platform</span><span className="h-1.5 w-1.5 rounded-full bg-emerald shadow-[0_0_8px_#43d9a3]" /></button>
+            <button className="flex w-full items-center gap-3 rounded-lg bg-white/[.07] px-2.5 py-[9px] text-left text-[12px]"><div className="flex h-[19px] w-[19px] items-center justify-center rounded-[5px] border border-line bg-[#181a1d]"><GitBranch size={11} className="text-muted" /></div><span className="flex-1 font-medium">{data.repo?.fullName ?? "No repository"}</span><span className="h-1.5 w-1.5 rounded-full bg-emerald shadow-[0_0_8px_#43d9a3]" /></button>
             <button onClick={() => setConnectOpen(true)} className="mt-1 flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-[11px] text-muted transition hover:bg-white/[.035] hover:text-white"><Plus size={14} />Connect a repository</button>
           </div>
           <div className="mt-auto p-3">
-            <div className="mb-3 rounded-xl border border-line bg-[#101215] p-3.5">
-              <div className="mb-2.5 flex items-center justify-between"><div className="flex items-center gap-2 text-[11px] font-medium"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald opacity-40" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald" /></span>All systems operational</div><MoreHorizontal size={15} className="text-muted" /></div>
-              <div className="flex items-center justify-between text-[10px] text-muted"><span>Agents online</span><span className="text-[#c7c9cd]">3 <span className="text-[#62666e]">/ 3</span></span></div>
-              <div className="mt-2.5 flex gap-1"><span className="h-[3px] flex-1 rounded-full bg-emerald/80" /><span className="h-[3px] flex-1 rounded-full bg-emerald/80" /><span className="h-[3px] flex-1 rounded-full bg-emerald/80" /></div>
-            </div>
             <button className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-[11px] text-muted hover:bg-white/[.035] hover:text-white"><Settings2 size={15} />Settings<span className="ml-auto text-[10px] text-[#5e6269]">⌘ ,</span></button>
-            <button className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left hover:bg-white/[.035]"><div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#34302d] text-[10px] font-semibold text-[#e2c8b8]">JD</div><span className="flex-1 text-[11px] font-medium">Jordan Davis</span><MoreHorizontal size={15} className="text-muted" /></button>
+            <button className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left hover:bg-white/[.035]"><div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#34302d] text-[10px] font-semibold text-[#e2c8b8]"><Bot size={13} /></div><span className="flex-1 text-[11px] font-medium">{data.email || "Not signed in"}</span><MoreHorizontal size={15} className="text-muted" /></button>
           </div>
         </aside>
 
         {mobileNav && <button onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-black/60 lg:hidden" aria-label="Close menu overlay" />}
         <section className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between border-b border-line bg-background/90 px-4 backdrop-blur-md sm:px-7 lg:px-10">
-            <div className="flex items-center gap-3"><button onClick={() => setMobileNav(true)} className="rounded-md p-1.5 text-muted hover:bg-white/5 lg:hidden" aria-label="Open navigation"><Menu size={19} /></button><div className="flex items-center gap-2 text-[11px] text-muted"><span className="hidden sm:inline">Acme Studio</span><span className="hidden text-[#4b4e54] sm:inline">/</span><span className="text-[#d8dade]">{activeView}</span></div></div>
+            <div className="flex items-center gap-3"><button onClick={() => setMobileNav(true)} className="rounded-md p-1.5 text-muted hover:bg-white/5 lg:hidden" aria-label="Open navigation"><Menu size={19} /></button><div className="flex items-center gap-2 text-[11px] text-muted"><span className="hidden sm:inline">{workspace}</span><span className="hidden text-[#4b4e54] sm:inline">/</span><span className="text-[#d8dade]">{activeView}</span></div></div>
             <div className="flex items-center gap-2 sm:gap-3"><button onClick={() => { setSearchQuery(""); setSearchOpen(true); }} aria-haspopup="dialog" className="hidden items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-[10px] text-[#838891] hover:bg-white/[.035] sm:flex"><Search size={12} />Search <span className="ml-3 rounded border border-line px-1 py-0.5 text-[9px]">⌘ K</span></button><button onClick={() => showToast("No new notifications")} className="relative rounded-lg p-2 text-muted hover:bg-white/[.05] hover:text-white" aria-label="Notifications"><Bell size={16} /><span className="absolute right-[6px] top-[6px] h-1.5 w-1.5 rounded-full bg-accent ring-2 ring-background" /></button><div className="hidden h-5 w-px bg-line sm:block" /><div className="hidden items-center gap-1.5 text-[10px] text-muted sm:flex"><Radio size={12} className="text-emerald" />Live</div></div>
           </header>
 
           <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-7 sm:pt-10 lg:px-10">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
-              <div><div className="mb-2.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[1.8px] text-[#8b949e]"><span className="h-px w-4 bg-accent" />MISSION CONTROL <span className="text-[#343a40]">/</span> WORKSPACE OVERVIEW</div><h1 className="text-[25px] font-semibold tracking-[-1px] sm:text-[30px]">Good morning, Jordan<span className="text-accent">.</span></h1><p className="mt-2 text-[12px] text-muted sm:text-[13px]">Your team is moving. Here’s the latest across your workspace.</p></div>
-              <button onClick={() => router.push("/tasks")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />New task</button>
+              <div><div className="mb-2.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[1.8px] text-[#8b949e]"><span className="h-px w-4 bg-accent" />MISSION CONTROL <span className="text-[#343a40]">/</span> WORKSPACE OVERVIEW</div><h1 className="text-[25px] font-semibold tracking-[-1px] sm:text-[30px]">Welcome back<span className="text-accent">.</span></h1><p className="mt-2 text-[12px] text-muted sm:text-[13px]">{data.error ?? "The latest across your workspace."}</p></div>
+              <button onClick={() => setConnectOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />Connect repository</button>
             </div>
 
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
-                { label: "Active agents", value: "3", foot: "+1 from last week", trend: "up", icon: Bot, color: "text-emerald", dot: "bg-emerald" },
-                { label: "Tasks completed", value: "24", foot: "this week", trend: "up", icon: Check, color: "text-accent", dot: "bg-accent" },
-                { label: "Awaiting approval", value: "2", foot: "Needs your review", trend: "flat", icon: ShieldCheck, color: "text-amber", dot: "bg-amber" },
-                { label: "Time saved", value: "18.4h", foot: "+12% this month", trend: "up", icon: Activity, color: "text-[#ae97ff]", dot: "bg-[#ae97ff]" },
+                { label: "Running", value: total("running"), foot: "right now", trend: "flat", icon: Bot, color: "text-emerald", dot: "bg-emerald" },
+                { label: "Completed", value: total("completed"), foot: "all time", trend: "flat", icon: Check, color: "text-accent", dot: "bg-accent" },
+                { label: "Awaiting approval", value: data.pending ?? 0, foot: "pending", trend: "flat", icon: ShieldCheck, color: "text-amber", dot: "bg-amber" },
+                { label: "Failed", value: total("failed"), foot: "all time", trend: "flat", icon: Activity, color: "text-[#ae97ff]", dot: "bg-[#ae97ff]" },
               ].map((item) => <div key={item.label} className="rounded-xl border border-line bg-surface px-3.5 py-3.5 sm:px-4 sm:py-4"><div className="flex items-center justify-between"><span className="text-[10px] text-[#969aa2] sm:text-[11px]">{item.label}</span><item.icon size={14} className={item.color} strokeWidth={1.8} /></div><div className="mt-3 flex items-baseline gap-2"><span className="text-[25px] font-semibold tracking-[-1.2px] sm:text-[28px]">{item.value}</span>{item.trend === "up" && <ArrowUpRight size={13} className="text-emerald" />}</div><div className="mt-1.5 flex items-center gap-1.5"><span className={`h-1 w-1 rounded-full ${item.dot}`} /><span className="text-[9px] text-[#797e86] sm:text-[10px]">{item.foot}</span></div></div>)}
             </div>
 
             <div className="mb-6 grid gap-4 xl:grid-cols-[1.65fr_1fr]">
-              <div className="relative overflow-hidden rounded-xl border border-line bg-surface">
-                <div className="absolute right-0 top-0 h-40 w-64 bg-[radial-gradient(ellipse_at_top_right,rgba(166,200,224,.10),transparent_70%)]" />
-                <div className="relative flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-5"><div><div className="flex items-center gap-2"><h2 className="text-[12px] font-semibold">Project health</h2><span className="flex items-center gap-1 rounded-full border border-emerald/15 bg-emerald/[.06] px-1.5 py-0.5 text-[9px] text-emerald"><span className="h-1 w-1 rounded-full bg-emerald" />Healthy</span></div><div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted"><GitBranch size={11} />acme / platform <span className="text-[#4e5259]">·</span> main</div></div><button className="rounded-md p-1.5 text-muted hover:bg-white/5"><MoreHorizontal size={16} /></button></div>
-                <div className="relative grid grid-cols-3 divide-x divide-line px-2 py-4 sm:px-4 sm:py-5"><div className="px-2 sm:px-3"><div className="text-[9px] uppercase tracking-[1.1px] text-[#737780]">Open PRs</div><div className="mt-2 flex items-center gap-2"><span className="text-[21px] font-semibold tracking-tight">4</span><span className="flex items-center gap-0.5 text-[9px] text-emerald"><ArrowDownRight size={11} />2</span></div><div className="mt-1 text-[9px] text-muted">2 ready to merge</div></div><div className="px-2 sm:px-3"><div className="text-[9px] uppercase tracking-[1.1px] text-[#737780]">Deploys</div><div className="mt-2 flex items-center gap-2"><span className="text-[21px] font-semibold tracking-tight">12</span><span className="text-[9px] text-muted">this week</span></div><div className="mt-1 flex items-center gap-1 text-[9px] text-emerald"><Check size={10} />All successful</div></div><div className="px-2 sm:px-3"><div className="text-[9px] uppercase tracking-[1.1px] text-[#737780]">Build time</div><div className="mt-2 flex items-center gap-2"><span className="text-[21px] font-semibold tracking-tight">2m 14s</span><ArrowDownRight size={11} className="text-emerald" /></div><div className="mt-1 text-[9px] text-muted">−18% from average</div></div></div>
-                <div className="relative flex items-center justify-between border-t border-line px-4 py-3 sm:px-5"><div className="flex items-center gap-1.5 text-[10px] text-muted"><span className="h-1.5 w-1.5 rounded-full bg-emerald shadow-[0_0_6px_#43d9a3]" />Last deploy <span className="text-[#d0d2d5]">38 min ago</span></div><button onClick={() => showToast("Opening repository activity")} className="flex items-center gap-1 text-[10px] text-[#c3c5c9] hover:text-white">View repository <ArrowRight size={12} /></button></div>
+              <div id="activity" className="min-w-0 scroll-mt-20 rounded-xl border border-line bg-surface">
+                <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><h2 className="text-[12px] font-semibold">Recent tasks</h2>
+                  <div className="flex gap-1">{["Everything", "Needs me"].map((label) => <button key={label} onClick={() => setTab(label)} aria-pressed={tab === label} className={`rounded-md px-2 py-1.5 text-[10px] ${tab === label ? "bg-[#222428] text-white" : "text-muted"}`}>{label}</button>)}</div></div>
+                <div className="divide-y divide-line">
+                  {(data.tasks ?? []).filter((task) => tab !== "Needs me" || task.status === "waiting_approval").map((task) => <div key={task.id} className="flex items-center gap-3 px-5 py-3.5"><Avatar initials="" tone="blue" /><div className="min-w-0 flex-1"><div className="truncate text-[11px]">{task.title}</div><div className="mt-1 text-[9px] text-muted">{task.agent} · {new Date(task.createdAt).toLocaleString()}</div></div><span className="text-[10px] text-[#c6c8cc]">{task.status}</span></div>)}
+                  {!data.tasks?.length && <p className="px-5 py-8 text-center text-[11px] text-muted">No tasks yet.</p>}
+                </div>
               </div>
-
-              <div className="relative overflow-hidden rounded-xl border border-line bg-surface p-4 sm:p-5"><div className="absolute -right-8 -top-12 h-44 w-44 rounded-full bg-accent/[.045] blur-2xl" /><div className="relative"><div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2"><div className="flex h-7 w-7 items-center justify-center rounded-lg border border-accent/15 bg-accent/[.08]"><Sparkles size={14} className="text-accent" /></div><div><h2 className="text-[12px] font-semibold">Business profile</h2><div className="mt-0.5 text-[9px] text-muted">Your agents know your business</div></div></div><span className="rounded-full border border-amber/15 bg-amber/[.06] px-2 py-1 text-[9px] text-amber">Needs review</span></div>
-                  <div className="rounded-lg border border-line bg-[#07090b]/70 p-3"><div className="mb-2 flex items-center justify-between"><div className="flex items-center gap-1.5 text-[9px] font-medium text-[#c7c9cd]"><Boxes size={12} className="text-muted" />Acme Studio</div><span className="text-[9px] text-[#686d75]">Updated 2h ago</span></div><p className="text-[10px] leading-[1.65] text-[#9a9ea5]">A collaborative platform helping small teams build and ship software faster with thoughtful automation.</p><div className="mt-3 flex flex-wrap gap-1.5"><span className="rounded-md border border-line px-1.5 py-1 text-[9px] text-[#9a9ea5]">B2B SaaS</span><span className="rounded-md border border-line px-1.5 py-1 text-[9px] text-[#9a9ea5]">Developer tools</span><span className="rounded-md border border-line px-1.5 py-1 text-[9px] text-[#9a9ea5]">+3 topics</span></div><div className="mt-3 flex items-center gap-2"><div className="h-1 flex-1 overflow-hidden rounded-full bg-[#282b30]"><div className="h-full w-[82%] rounded-full bg-gradient-to-r from-accent/70 to-accent" /></div><span className="text-[9px] text-[#9a9ea5]">82% confidence</span></div></div>
-                  <button onClick={() => showToast("Business profile opened for review")} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2 text-[10px] font-medium text-[#c8cacf] transition hover:border-white/20 hover:bg-white/[.025]">Review business profile <ArrowRight size={12} /></button>
-                </div></div>
-            </div>
-
-            <div className="mb-6 grid gap-4 xl:grid-cols-[1.65fr_1fr]">
-              <div id="activity" className="min-w-0 scroll-mt-20 rounded-xl border border-line bg-surface"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5"><div><h2 className="text-[12px] font-semibold">Recent activity</h2><p className="mt-1 text-[9px] text-muted">What your agents have been up to</p></div><div className="flex rounded-lg border border-line bg-[#0b0c0e] p-0.5">{["Everything", "Needs me"].map((label) => <button key={label} onClick={() => setTab(label)} aria-pressed={tab === label} className={`rounded-md px-2 py-1.5 text-[9px] transition ${tab === label ? "bg-[#222428] text-white" : "text-muted hover:text-white"}`}>{label}</button>)}</div></div>
-                <div className="divide-y divide-line">{activities.filter((item) => tab !== "Needs me" || item.state === "amber").map((item) => <div key={item.title} className="flex items-start gap-3 px-4 py-3.5 transition hover:bg-white/[.012] sm:px-5"><Avatar initials={item.initials} tone={item.tone} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span className="text-[10px] font-semibold">{item.bot}</span><span className="text-[10px] text-muted">{item.title}</span><span className="ml-auto text-[9px] text-[#747982]">{item.time}</span></div><div className="mt-1 text-[10px] text-[#c6c8cc]">{item.detail}</div><div className="mt-2 flex flex-wrap items-center gap-2"><span className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-[#0c0d0f] px-1.5 py-1 text-[9px] text-[#9b9fa7]"><GitBranch size={10} className="shrink-0" /><span className="truncate">{item.branch}</span></span><span className={`inline-flex items-center gap-1 text-[9px] ${item.state === "green" ? "text-emerald" : "text-amber"}`}><span className={`h-1 w-1 rounded-full ${item.state === "green" ? "bg-emerald" : "bg-amber pulse-soft"}`} />{item.status}</span></div></div><button onClick={() => showToast(`${item.bot} task details opened`)} className="rounded p-1 text-[#737780] hover:bg-white/5 hover:text-white" aria-label={`More about ${item.title}`}><MoreHorizontal size={15} /></button></div>)}</div>
-                <button onClick={() => showToast("Showing all agent activity")} className="flex w-full items-center justify-center gap-1 border-t border-line py-3 text-[10px] text-muted transition hover:bg-white/[.02] hover:text-white">View all activity <ArrowRight size={12} /></button>
-              </div>
-
-              <div className="rounded-xl border border-line bg-surface"><div className="flex items-center justify-between border-b border-line px-4 py-3.5 sm:px-5"><div><h2 className="text-[12px] font-semibold">Your GrockBots</h2><p className="mt-1 text-[9px] text-muted">Specialists on your team</p></div><button onClick={() => showToast("Manage your agents in settings")} className="rounded-md p-1.5 text-muted hover:bg-white/5 hover:text-white" aria-label="Manage bots"><MoreHorizontal size={16} /></button></div>
-                <div className="divide-y divide-line">{[{ name: "DevBot", role: "Engineering", initials: "D", color: "blue", task: "Working on billing retries", status: "Working", live: true }, { name: "AdBot", role: "Growth & ads", initials: "A", color: "violet", task: "Ready for a new task", status: "Standby", live: false }, { name: "SocialBot", role: "Social media", initials: "S", color: "green", task: "Draft ready for your review", status: "Needs you", live: true }].map((bot) => <div key={bot.name} className="flex items-center gap-3 px-4 py-3 sm:px-5"><Avatar initials={bot.initials} tone={bot.color} /><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><span className="text-[10px] font-semibold">{bot.name}</span><span className="text-[9px] text-muted">· {bot.role}</span></div><div className="mt-1 truncate text-[9px] text-[#858a92]">{bot.task}</div></div><span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-1.5 py-1 text-[9px] ${bot.status === "Needs you" ? "border-amber/15 bg-amber/[.06] text-amber" : bot.live ? "border-emerald/15 bg-emerald/[.05] text-emerald" : "border-line bg-white/[.025] text-[#8b9098]"}`}><span className={`h-1 w-1 rounded-full ${bot.status === "Needs you" ? "bg-amber" : bot.live ? "bg-emerald" : "bg-[#777b82]"}`} />{bot.status}</span></div>)}</div>
-                <button onClick={() => router.push("/tasks")} className="flex w-full items-center justify-center gap-1.5 border-t border-line py-3 text-[10px] text-muted transition hover:bg-white/[.02] hover:text-white"><Plus size={12} />Assign a task</button>
+              <div className="rounded-xl border border-line bg-surface p-5">
+                <div className="flex items-center gap-2"><Sparkles size={14} className="text-accent" /><h2 className="text-[12px] font-semibold">Business profile</h2></div>
+                {data.profile ? <div className="mt-3 space-y-2 text-[11px] leading-relaxed text-[#9a9ea5]"><p>{data.profile.profile.value_proposition}</p><p>For: {data.profile.profile.target_audience}</p><p>{data.profile.profile.tech_stack.join(" · ")}</p><p>{Math.round(data.profile.confidence * 100)}% confidence (model’s own estimate)</p></div> : <p className="mt-3 text-[11px] text-muted">No profile yet.</p>}
+                <button onClick={analyse} disabled={!data.repo} className="mt-4 w-full rounded-lg border border-line py-2 text-[11px] text-[#c8cacf] disabled:opacity-40">Analyse repository</button>
               </div>
             </div>
 
