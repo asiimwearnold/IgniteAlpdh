@@ -5,6 +5,7 @@ set -euo pipefail
 : "${TEST_DATABASE_URL:?set TEST_DATABASE_URL to an empty throwaway database}"
 cd "$(dirname "$0")/.."
 run() { psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA "$@"; }
+run -c "do \$\$ begin if not exists (select from pg_roles where rolname='ignite_alpha_app') then create role ignite_alpha_app nologin; end if; end \$\$;"
 for file in db/migrations/*.sql; do run -f "$file" >/dev/null; done
 run >/dev/null <<'SQL'
 create role rls_test nologin nobypassrls;

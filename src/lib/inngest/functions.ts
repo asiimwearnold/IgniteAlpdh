@@ -136,13 +136,13 @@ async function setFailed(payload: TaskCreatedEvent, reason: string) {
 export const processAgentTask = inngest.createFunction(
   {
     id: "ignite-process-agent-task",
+    triggers: [{ event: "ignite/task.created" }],
     retries: 2,
     onFailure: async ({ event, error }) => {
       const payload = event.data.event.data as TaskCreatedEvent;
       await setFailed(payload, error.message || "The agent task exhausted its retries.");
     },
   },
-  { event: "ignite/task.created" },
   async ({ event, step }) => {
     const payload = event.data as TaskCreatedEvent;
     const task = await step.run("load-task", async () => getDatabase().transaction(async (transaction) => {
@@ -253,6 +253,7 @@ export const processAgentTask = inngest.createFunction(
 export const processApprovalDecision = inngest.createFunction(
   {
     id: "ignite-process-approval-decision",
+    triggers: [{ event: "ignite/approval.decided" }],
     retries: 2,
     onFailure: async ({ event, error }) => {
       const payload = event.data.event.data as ApprovalDecisionEvent;
@@ -271,7 +272,6 @@ export const processApprovalDecision = inngest.createFunction(
       return failure;
     },
   },
-  { event: "ignite/approval.decided" },
   async ({ event, step }) => {
     const payload = event.data as ApprovalDecisionEvent;
     const approval = await step.run("load-decided-approval", async () => getDatabase().transaction(async (transaction) => {

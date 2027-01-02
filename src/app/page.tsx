@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Bot, Boxes, Check,
   ChevronDown, CircleHelp, Command, GitBranch, GitPullRequest, Globe2, LayoutDashboard,
@@ -19,7 +20,7 @@ const navItems: { label: string; icon: IconType; badge?: string; active?: boolea
 ];
 
 type Data = {
-  error?: string; email?: string; org?: { name: string }; repo?: { fullName: string } | null; pending?: number;
+  error?: string; email?: string; org?: { name: string }; repo?: { fullName: string } | null; repositories?: { id: string; fullName: string; defaultBranch: string }[]; pending?: number;
   tasks?: { id: string; agent: string; title: string; status: string; createdAt: string }[];
   totals?: { status: string; total: number }[];
   profile?: { profile: { value_proposition: string; target_audience: string; tech_stack: string[] }; confidence: number } | null;
@@ -35,6 +36,7 @@ function Avatar({ initials, tone }: { initials: string; tone: string }) {
 }
 
 export default function Dashboard() {
+  const router = useRouter();
   const [mobileNav, setMobileNav] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -56,6 +58,12 @@ export default function Dashboard() {
   };
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
   const navigateTo = (view: string) => {
+    if (view === "Approvals" || view === "Agent activity") {
+      setMobileNav(false);
+      setSearchOpen(false);
+      router.push(view === "Approvals" ? "/approvals" : "/tasks");
+      return;
+    }
     setActiveView(view);
     setMobileNav(false);
     setSearchOpen(false);
@@ -130,7 +138,7 @@ export default function Dashboard() {
           <div className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-7 sm:pt-10 lg:px-10">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
               <div><div className="mb-2.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[1.8px] text-[#8b949e]"><span className="h-px w-4 bg-accent" />MISSION CONTROL <span className="text-[#343a40]">/</span> WORKSPACE OVERVIEW</div><h1 className="text-[25px] font-semibold tracking-[-1px] sm:text-[30px]">Welcome back<span className="text-accent">.</span></h1><p className="mt-2 text-[12px] text-muted sm:text-[13px]">{data.error ?? "The latest across your workspace."}</p></div>
-              <button onClick={() => setConnectOpen(true)} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />Connect repository</button>
+              <button onClick={() => router.push("/tasks")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2.5 text-[11px] font-semibold text-[#10151a] shadow-glow transition hover:bg-[#bed9ec]"><Plus size={14} strokeWidth={2.5} />New task</button>
             </div>
 
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -147,7 +155,7 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><h2 className="text-[12px] font-semibold">Recent tasks</h2>
                   <div className="flex gap-1">{["Everything", "Needs me"].map((label) => <button key={label} onClick={() => setTab(label)} aria-pressed={tab === label} className={`rounded-md px-2 py-1.5 text-[10px] ${tab === label ? "bg-[#222428] text-white" : "text-muted"}`}>{label}</button>)}</div></div>
                 <div className="divide-y divide-line">
-                  {(data.tasks ?? []).filter((task) => tab !== "Needs me" || task.status === "waiting_approval").map((task) => <div key={task.id} className="flex items-center gap-3 px-5 py-3.5"><Avatar initials="" tone="blue" /><div className="min-w-0 flex-1"><div className="truncate text-[11px]">{task.title}</div><div className="mt-1 text-[9px] text-muted">{task.agent} · {new Date(task.createdAt).toLocaleString()}</div></div><span className="text-[10px] text-[#c6c8cc]">{task.status}</span></div>)}
+                  {(data.tasks ?? []).filter((task) => tab !== "Needs me" || task.status === "awaiting_approval").map((task) => <div key={task.id} className="flex items-center gap-3 px-5 py-3.5"><Avatar initials="" tone="blue" /><div className="min-w-0 flex-1"><div className="truncate text-[11px]">{task.title}</div><div className="mt-1 text-[9px] text-muted">{task.agent} · {new Date(task.createdAt).toLocaleString()}</div></div><span className="text-[10px] text-[#c6c8cc]">{task.status}</span></div>)}
                   {!data.tasks?.length && <p className="px-5 py-8 text-center text-[11px] text-muted">No tasks yet.</p>}
                 </div>
               </div>
@@ -155,6 +163,14 @@ export default function Dashboard() {
                 <div className="flex items-center gap-2"><Sparkles size={14} className="text-accent" /><h2 className="text-[12px] font-semibold">Business profile</h2></div>
                 {data.profile ? <div className="mt-3 space-y-2 text-[11px] leading-relaxed text-[#9a9ea5]"><p>{data.profile.profile.value_proposition}</p><p>For: {data.profile.profile.target_audience}</p><p>{data.profile.profile.tech_stack.join(" · ")}</p><p>{Math.round(data.profile.confidence * 100)}% confidence (model’s own estimate)</p></div> : <p className="mt-3 text-[11px] text-muted">No profile yet.</p>}
                 <button onClick={analyse} disabled={!data.repo} className="mt-4 w-full rounded-lg border border-line py-2 text-[11px] text-[#c8cacf] disabled:opacity-40">Analyse repository</button>
+              </div>
+            </div>
+
+            <div className="mb-6 rounded-xl border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><h2 className="text-[12px] font-semibold">Connected repositories</h2><Link href="/onboarding" className="text-[11px] text-accent">Manage</Link></div>
+              <div className="divide-y divide-line">
+                {(data.repositories ?? []).map((item) => <div key={item.id} className="flex items-center gap-3 px-5 py-3"><Github size={14} className="text-muted" /><span className="min-w-0 flex-1 truncate text-[11px]">{item.fullName}</span><span className="text-[9px] text-muted">{item.defaultBranch}</span></div>)}
+                {!data.repositories?.length && <p className="px-5 py-6 text-center text-[11px] text-muted">No repositories connected yet.</p>}
               </div>
             </div>
 

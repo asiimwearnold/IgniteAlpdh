@@ -1,6 +1,5 @@
 import "server-only";
-import { zodToJsonSchema } from "zod-to-json-schema";
-import type { z } from "zod";
+import { z } from "zod";
 import { MODEL_ROUTING, type AgentName, type LLMRequest } from "@/lib/agents/contracts";
 
 type GeminiResponse = {
@@ -34,7 +33,7 @@ async function generateGemini<TSchema extends z.ZodType>(
   apiKey: string,
   request: LLMRequest<TSchema>,
 ): Promise<z.infer<TSchema>> {
-  const schema = zodToJsonSchema(request.schema, { target: "jsonSchema7" });
+  const schema = z.toJSONSchema(request.schema, { target: "draft-7" });
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
@@ -63,7 +62,7 @@ async function generateOpenAICompatible<TSchema extends z.ZodType>(
   request: LLMRequest<TSchema>,
   headers: Record<string, string> = {},
 ): Promise<z.infer<TSchema>> {
-  const schema = zodToJsonSchema(request.schema, { target: "jsonSchema7" });
+  const schema = z.toJSONSchema(request.schema, { target: "draft-7" });
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", ...headers },

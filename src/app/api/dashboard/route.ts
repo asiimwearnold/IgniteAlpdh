@@ -20,13 +20,13 @@ function load(userId: string) {
       .innerJoin(organizations, eq(organizations.id, memberships.orgId))
       .where(eq(memberships.userId, userId)).orderBy(memberships.createdAt).limit(1);
     if (!org) return null;
-    const [repo] = await tx.select().from(repositories).where(eq(repositories.orgId, org.id)).orderBy(repositories.createdAt).limit(1);
+    const repos = await tx.select().from(repositories).where(eq(repositories.orgId, org.id)).orderBy(repositories.createdAt);
     const recent = await tx.select({ id: tasks.id, agent: tasks.agent, title: tasks.title, status: tasks.status, createdAt: tasks.createdAt })
       .from(tasks).where(eq(tasks.orgId, org.id)).orderBy(desc(tasks.createdAt)).limit(10);
     const totals = await tx.select({ status: tasks.status, total: count() }).from(tasks).where(eq(tasks.orgId, org.id)).groupBy(tasks.status);
     const [pending] = await tx.select({ total: count() }).from(approvals).where(and(eq(approvals.orgId, org.id), eq(approvals.status, "pending")));
     const [profile] = await tx.select().from(businessProfiles).where(eq(businessProfiles.orgId, org.id)).orderBy(desc(businessProfiles.updatedAt)).limit(1);
-    return { org, repo: repo ?? null, tasks: recent, totals, pending: pending.total, profile: profile ?? null };
+    return { org, repo: repos[0] ?? null, repositories: repos.map(({ id, fullName, defaultBranch }) => ({ id, fullName, defaultBranch })), tasks: recent, totals, pending: pending.total, profile: profile ?? null };
   });
 }
 
