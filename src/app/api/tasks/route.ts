@@ -4,20 +4,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db/client";
 import { memberships, repositories, tasks } from "@/lib/db/schema";
+import { readSession } from "@/lib/supabase/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { inngest } from "@/lib/inngest/client";
 
 const createTaskSchema = z.object({
   orgId: z.string().uuid(),
   repositoryId: z.string().uuid(),
-  agent: z.literal("devbot"),
+  agent: z.enum(["devbot", "business_analyst"]),
   title: z.string().trim().min(1).max(160),
   prompt: z.string().trim().min(1).max(12_000),
 });
 
 export async function GET() {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user, unreachable } = await readSession(supabase);
+  if (unreachable) return NextResponse.json({ error: "The sign-in service is not responding." }, { status: 503 });
   if (!user) return NextResponse.json({ error: "Sign in to view agent activity." }, { status: 401 });
   try {
     const items = await getDatabase().transaction(async (transaction) => {
@@ -28,6 +30,8 @@ export async function GET() {
         agent: tasks.agent,
         status: tasks.status,
         result: tasks.result,
+        progress: sql<{ at: string; text: string }[] | null>`${tasks.request} -> 'progress'`,
+        prompt: sql<string | null>`${tasks.request} ->> 'prompt'`,
         repository: repositories.fullName,
         createdAt: tasks.createdAt,
         updatedAt: tasks.updatedAt,
@@ -42,7 +46,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user, unreachable } = await readSession(supabase);
+  if (unreachable) return NextResponse.json({ error: "The sign-in service is not responding." }, { status: 503 });
   if (!user) return NextResponse.json({ error: "Sign in to create an agent task." }, { status: 401 });
   const body = createTaskSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Choose a linked repository and provide a title and task prompt." }, { status: 400 });
@@ -63,7 +68,7 @@ export async function POST(request: Request) {
         orgId: body.data.orgId,
         repositoryId: repository.id,
         createdBy: user.id,
-        agent: "devbot",
+        agent: body.data.agent,
         title: body.data.title,
         request: { prompt: body.data.prompt, source: "dashboard" },
       }).returning({ id: tasks.id, title: tasks.title, agent: tasks.agent, status: tasks.status, createdAt: tasks.createdAt });
@@ -73,7 +78,7 @@ export async function POST(request: Request) {
     try {
       await inngest.send({
         id: task.id,
-        name: "ignite/task.created",
+        name: body.data.agent === "devbot" ? "ignite/task.created" : "ignite/analyst.requested",
         data: { taskId: task.id, orgId: body.data.orgId, userId: user.id },
       });
     } catch {

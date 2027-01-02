@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDatabase } from "@/lib/db/client";
 import { approvals, businessProfiles, memberships, organizations, repositories, tasks } from "@/lib/db/schema";
 import { ANALYST_REQUESTED, inngest } from "@/lib/inngest/client";
+import { readSession } from "@/lib/supabase/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 async function currentUser() {
   const supabase = await createSupabaseServerClient();
-  return (await supabase.auth.getUser()).data.user;
+  return readSession(supabase);
 }
 
 function load(userId: string) {
@@ -31,15 +32,21 @@ function load(userId: string) {
 }
 
 export async function GET() {
-  const user = await currentUser();
+  const { user, unreachable } = await currentUser();
+  if (unreachable) return NextResponse.json({ error: "The sign-in service is not responding." }, { status: 503 });
   if (!user) return NextResponse.json({ error: "Sign in to see your workspace." }, { status: 401 });
-  const data = await load(user.id);
-  return NextResponse.json({ email: user.email ?? "", ...data });
+  try {
+    const data = await load(user.id);
+    return NextResponse.json({ email: user.email ?? "", ...data });
+  } catch (error) {
+    console.error("[dashboard] load failed:", (error as { cause?: { message?: string } }).cause?.message ?? (error as Error).name);
+    return NextResponse.json({ error: "Your workspace could not be loaded." }, { status: 500 });
+  }
 }
 
 /** Starts a business analysis of the workspace's first linked repository. */
 export async function POST() {
-  const user = await currentUser();
+  const { user } = await currentUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const data = await load(user.id);
   if (!data?.repo) return NextResponse.json({ error: "Connect a repository first." }, { status: 400 });

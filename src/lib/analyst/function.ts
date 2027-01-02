@@ -4,6 +4,7 @@ import { NonRetriableError } from "inngest";
 import { getDatabase } from "@/lib/db/client";
 import { businessProfiles, repositories, tasks } from "@/lib/db/schema";
 import { ANALYST_REQUESTED, inngest } from "@/lib/inngest/client";
+import { addProgress } from "@/lib/inngest/progress";
 import { generateProfile } from "@/lib/analyst/llm";
 import { readRepository } from "@/lib/analyst/repository";
 
@@ -50,6 +51,8 @@ export const analystFunction = inngest.createFunction(
         prompt: (task.request as { prompt?: string }).prompt ?? "",
       };
     }));
+
+    await step.run("note-read", () => addProgress(job, "Reading the repository and writing the profile"));
 
     // One step, so repository contents are never stored in Inngest's step state.
     const profile = await step.run("analyse-repository", async () => {

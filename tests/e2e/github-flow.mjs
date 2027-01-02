@@ -13,6 +13,7 @@ const mock = createServer((req, res) => {
   if (path === "/github/user/installations") return send({ installations: [{ id: 77 }] });
   if (path === "/github/app/installations/77") return send({ id: 77, account: { login: "octo" } });
   if (path === "/github/user/installations/77/repositories") return send({ repositories: [{ id: 5, full_name: "octo/app", default_branch: "main" }] });
+  if (path.startsWith("/e/")) return send({ ids: ["1"], status: 200 });
   send({ message: "not found" }, 404);
 }).listen(4010);
 
@@ -21,7 +22,7 @@ const app = spawn("npx", ["next", "start", "-p", "3200"], {
   stdio: ["ignore", "inherit", "inherit"], detached: true,
   env: { ...process.env, NODE_OPTIONS: `--require ${process.cwd()}/tests/e2e/mock.cjs`, DATABASE_URL: process.env.TEST_DATABASE_URL,
     GITHUB_APP_ID: "1", NEXT_PUBLIC_GITHUB_APP_SLUG: "test-app", GITHUB_APP_PRIVATE_KEY: privateKey.replace(/\n/g, "\\n"),
-    GITHUB_APP_STATE_SECRET: "s".repeat(40), GITHUB_APP_CLIENT_ID: "cid", GITHUB_APP_CLIENT_SECRET: "secret" },
+    GITHUB_APP_STATE_SECRET: "s".repeat(40), GITHUB_APP_CLIENT_ID: "cid", GITHUB_APP_CLIENT_SECRET: "secret", INNGEST_EVENT_KEY: "test", INNGEST_BASE_URL: "http://127.0.0.1:4010", INNGEST_DEV: "0" },
 });
 
 const session = { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user };
@@ -55,6 +56,10 @@ try {
   const dashboard = await (await call("/api/dashboard")).json();
   check("dashboard lists the repository", JSON.stringify(dashboard.repositories), "octo/app");
   check("reloading the callback still shows connected", await go(callback), "github=connected");
+  for (const agent of ["devbot", "business_analyst"]) {
+    const created = await call("/api/tasks", { orgId, repositoryId: dashboard.repositories[0].id, agent, title: "test task", prompt: "do the thing" });
+    check(`${agent} task is created`, `${created.status} ${await created.text()}`, "202");
+  }
   const { url } = await (await call("/api/github/sync", {})).json();
   check("refresh succeeds", await go(`/api/github/setup?code=def&state=${new URL(url ?? "http://x/?state=none").searchParams.get("state")}`), "github=connected");
 } finally {

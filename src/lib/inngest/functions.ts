@@ -1,3 +1,4 @@
+import { addProgress } from "@/lib/inngest/progress";
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -190,7 +191,9 @@ export const processAgentTask = inngest.createFunction(
       } satisfies RepoContext;
     }));
 
+    await step.run("note-read", () => addProgress(payload, "Reading the repository"));
     const repositoryContext = await step.run("analyze-repository", () => buildRepositoryContext(context));
+    await step.run("note-plan", () => addProgress(payload, "Writing the plan"));
     const plan = await step.run("plan-task-with-devbot", () => generateForAgent("devbot", {
       system: [
         "You are DevBot, a senior software engineer planning a narrowly scoped repository change.",
@@ -228,6 +231,7 @@ export const processAgentTask = inngest.createFunction(
       return createdApproval.id;
     }));
 
+    await step.run("note-ready", () => addProgress(payload, "Plan ready for your approval"));
     await step.run("notify-approved-reviewers", async () => {
       if (!process.env.TWILIO_CONTENT_SID || !process.env.NEXT_PUBLIC_APP_URL) return { sent: false, reason: "Twilio template messaging is not configured." };
       const phones = await getDatabase().transaction(async (transaction) => {
@@ -293,6 +297,7 @@ export const processApprovalDecision = inngest.createFunction(
     }
 
     if ("type" in action && action.type === "devbot_execute_plan") {
+      await step.run("note-execute", () => addProgress({ ...payload, taskId: approval.taskId }, "Plan approved. Making and checking the changes"));
       return step.run("execute-approved-devbot-plan", () => executeApprovedPlan(payload));
     }
     if ("type" in action && action.type === "merge_pull_request") {
