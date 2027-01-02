@@ -20,6 +20,7 @@ export default function OnboardingPage() {
     const githubStatus = params.get("github");
     if (githubStatus === "requested") setMessage("A GitHub organization owner must approve the App installation request.");
     if (githubStatus === "no-repositories") setMessage("The GitHub App was installed, but no repositories were granted. Reopen the installation and select at least one repository.");
+    if (githubStatus === "not-installed") setMessage("The app is not installed yet. Use Continue to GitHub App.");
     if (["invalid", "expired", "already-linked", "failed"].includes(githubStatus ?? "")) setMessage("GitHub setup did not finish. Check the App setup URL, permissions, and installation access, then try again.");
     if (githubStatus === "connected" && returnedOrgId) {
       setOrgId(returnedOrgId);
@@ -30,6 +31,30 @@ export default function OnboardingPage() {
       }).catch(() => setMessage("GitHub connected, but the repository list could not be loaded."));
     }
   }, []);
+
+  // Returning users see their connected repositories instead of the first-time form.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("github")) return;
+    void fetch("/api/dashboard", { cache: "no-store" }).then(async (response) => {
+      const result = await response.json() as { repositories?: { id: string; fullName: string; defaultBranch: string }[] };
+      if (!response.ok || !result.repositories?.length) return;
+      setRepositories(result.repositories.map((item) => ({ id: item.id, full_name: item.fullName, default_branch: item.defaultBranch })));
+      setConnected(true);
+    }).catch(() => undefined);
+  }, []);
+
+  async function refreshRepositories() {
+    const response = await fetch("/api/github/sync", { method: "POST" });
+    const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
+    if (result.url) window.location.assign(result.url);
+    else setMessage(result.error ?? "Could not refresh the repository list.");
+  }
+
+  async function connectInstalledApp() {
+    const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ organizationName: organizationName.trim() || "My workspace" }) });
+    if (response.ok) await refreshRepositories();
+    else setMessage("Could not prepare your workspace. Sign in and try again.");
+  }
 
   async function createWorkspaceAndConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,6 +92,8 @@ export default function OnboardingPage() {
         <h1 className="text-[24px] font-semibold tracking-tight">Your repositories are ready</h1>
         <p className="mt-2 text-[12px] text-muted">Ignite Alpha can access the repositories selected during GitHub App installation.</p>
         <div className="mt-5 divide-y divide-line rounded-xl border border-line">{repositories.map((repository) => <div key={repository.id} className="flex items-center gap-3 px-3.5 py-3"><Github size={15} className="text-muted" /><span className="min-w-0 flex-1 truncate text-[11px] font-medium">{repository.full_name}</span><span className="text-[9px] text-muted">{repository.default_branch}</span></div>)}</div>
+        <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-accent"><a href="https://github.com/settings/installations" target="_blank" rel="noreferrer">Add repositories on GitHub</a><button type="button" onClick={refreshRepositories}>Refresh this list</button></div>
+        {message && <p role="status" className="mt-3 text-[10px] text-muted">{message}</p>}
         <a href="/" className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[11px] font-semibold text-[#10151a]">Open command center <ArrowRight size={14} /></a>
       </> : <>
         <p className="mb-2 text-[9px] font-semibold uppercase tracking-[1.7px] text-accent">FIRST, YOUR WORKSPACE</p>
@@ -76,6 +103,7 @@ export default function OnboardingPage() {
         <form onSubmit={createWorkspaceAndConnect} className="mt-5 space-y-3.5"><label htmlFor="workspace" className="block text-[10px] font-medium text-[#c9cdd2]">Workspace name</label><input id="workspace" required maxLength={120} value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} placeholder="Your team or company" className="h-11 w-full rounded-lg border border-line bg-[#100b09] px-3 text-[12px] outline-none placeholder:text-[#786b63] focus:border-accent/60" />
           <button type="submit" disabled={busy || !appConfigured} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[11px] font-semibold text-[#10151a] transition hover:bg-[#bed9ec] disabled:cursor-not-allowed disabled:opacity-50">{busy ? <><LoaderCircle size={14} className="animate-spin" />Preparing secure install…</> : <><Github size={15} />Continue to GitHub App <ArrowRight size={14} /></>}</button>
         </form>
+        <button type="button" onClick={connectInstalledApp} className="mt-3 w-full text-[11px] text-accent">Already installed the app? Connect it</button>
         {!appConfigured && <p className="mt-3 rounded-lg border border-amber/20 bg-amber/[.06] p-3 text-[10px] leading-relaxed text-[#b5a58a]">Set <code className="rounded bg-black/25 px-1 py-0.5">NEXT_PUBLIC_GITHUB_APP_SLUG</code> and the server-side GitHub App keys in <code className="rounded bg-black/25 px-1 py-0.5">.env.local</code> to enable this step.</p>}
         {message && <p role="status" className="mt-3 rounded-lg border border-line bg-white/[.025] p-3 text-[10px] leading-relaxed text-[#b8bdc4]">{message}</p>}
         <p className="mt-5 text-[9px] leading-relaxed text-muted">GitHub may require an organization owner to approve the installation. Your account and repository authorization are separate steps.</p>

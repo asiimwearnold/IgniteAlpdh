@@ -85,6 +85,17 @@ export const messageEvents = pgTable("message_events", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const approvalPhoneAllowlist = pgTable("approval_phone_allowlist", {
+  orgId: uuid("org_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  phoneNumber: text("phone_number").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("approval_phone_allowlist_org_phone_key").on(table.orgId, table.phoneNumber),
+  index("approval_phone_allowlist_user_idx").on(table.orgId, table.userId),
+]);
+
 export const githubInstallStates = pgTable("github_install_states", {
   id: uuid("id").primaryKey(),
   orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

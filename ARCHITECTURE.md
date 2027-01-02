@@ -40,25 +40,28 @@ Next.js handles authenticated UI, short requests, and webhook ingress. Supabase 
 4. The PostCSS config used Autoprefixer without declaring it, and generated/local files had no ignore rules. Both are corrected.
 5. The original migration attempted to register Supabase Realtime tables. That does not apply to Neon; an SSE or polling transport remains required for live dashboard updates.
 6. The previous approval update policy allowed an approval request to be rewritten while approving. The follow-up migration removes direct client updates and adds an atomic decision RPC.
+7. Assistant task requests now publish an idempotent `ignite/task.created` event to Inngest, and the App Router exposes the registered worker endpoint at `/api/inngest`.
+8. DevBot gathers bounded GitHub context, filters credential/config paths and redacts common secret patterns, validates a Gemini/GPT-4o structured plan, and gates execution behind approval. Approved changes execute in E2B; GitHub PR creation creates a separate approval request, and merges check the exact approved action and head SHA. WhatsApp inbound approvals use Twilio signature validation, verified sender enrollment, and MessageSid dedupe.
 
 ### Still required before production traffic
 
 - Configure Supabase Auth magic-link settings and SMTP in the project. The local login, callback, and session middleware are implemented.
 - Replace representative dashboard content with tenant-scoped Neon queries and loading/empty/error states. Current metrics and project status are placeholders and must not be presented as live data.
-- Configure the GitHub App in GitHub and add its credentials to `.env.local`. The signed installation and repo import routes are implemented; signed GitHub webhook routes and branch-protection checks are still required. Do not use a PAT.
-- Implement durable Inngest functions for discovery and each agent stage, including cancellation, retry policy, timeouts, and compensation for external side effects.
-- Implement actual Gemini/OpenAI/OpenRouter adapters and the E2B provider. Apply the 2 vCPU, 4 GB, 10-minute and explicit env allowlist limits at provider creation, not just at the interface.
-- Implement Twilio signature validation, sender enrollment, SID dedupe, approved template sends, and an approval link bound to a pending approval ID.
+- Configure the GitHub App in GitHub and add its credentials to `.env.local`. The signed installation and repo import routes are implemented; GitHub webhook routes remain outstanding. Protect the default branch in GitHub and do not use a PAT.
+- Add cancellation and richer durable stage checkpoints; current task planning and approval functions use two retries and persist task/approval outcomes.
+- Configure safe dependency provisioning for project-specific test scripts. The sandbox currently has no internet and verifies `git diff --check`; it does not run the repository's test suite.
+- Add a phone enrollment verification UI. Until then, seed `approval_phone_allowlist` with a verified E.164 number using the Neon database owner role.
+- Configure the approved WhatsApp Content template SID and public webhook URL; outbound messages are only sent using that pre-approved template.
 - Add audit logging for approval and merge decisions, retention rules for repository/model data, and operational alerts. Keep secrets out of task payloads and model context.
 - Apply and review `db/migrations` against the target Neon Postgres version. The tenant migration relies on PostgreSQL's column-list form of `ON DELETE SET NULL`.
 - Configure Supabase Auth Site URL, allowed callback URL, and production SMTP; configure Neon `DATABASE_URL` with an application role that does not have `BYPASSRLS`.
 
 ## Rollout order
 
-1. Provision Neon and Supabase Auth, apply migrations, and create the first workspace.
-2. Configure the GitHub App install flow and read-only repository discovery; verify profile evidence and tenant boundaries.
-3. Add Inngest workers and sandbox-backed DevBot tasks; initially create PRs only.
-4. Add approval UI and verified Twilio links; gate every merge on the approval row.
-5. Add marketing/social adapters and approved publishing channels after auditing opt-in and template requirements.
+1. Apply Neon migrations and configure Supabase Auth, GitHub App, Inngest, Gemini/OpenAI, E2B, and Twilio credentials.
+2. Protect the repository default branch and add verified reviewer phone rows.
+3. Create a DevBot task, review its plan, approve execution, inspect the PR and checks, then approve the merge in Ignite Alpha or through the signed Twilio webhook.
+4. Add cancellation, a verified phone enrollment flow, richer test provisioning, GitHub webhooks, and production alerting.
+5. Add Business Analyst, AdBot, and SocialBot workflows with their channel-specific approval and publishing integrations.
 
 This repository is currently a foundation and dashboard shell, not a production-ready autonomous agent platform. The source specification supplied so far ends during the business profile example; later feature flows and acceptance criteria should be appended before those parts are implemented.

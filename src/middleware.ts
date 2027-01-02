@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { readSession } from "@/lib/supabase/session";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
@@ -23,8 +24,14 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.redirect(new URL("/login", request.url));
+  const { user, unreachable } = await readSession(supabase);
+  // Do not bounce to login on a network blip. The API routes still check the user before returning data.
+  if (unreachable) return response;
+  if (!user) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
+  }
   return response;
 }
 

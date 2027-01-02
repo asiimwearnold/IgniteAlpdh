@@ -42,11 +42,12 @@ export const MODEL_ROUTING = {
   socialbot: { primary: "gemini-2.5-pro", fallback: "claude-3.5-sonnet", maxContextTokens: 60_000 },
 } as const;
 
-const IGNORED_PATHS = /(^|\/)(\.git|node_modules|\.next|dist|build|coverage|vendor)(\/|$)/;
+const IGNORED_PATHS = /(^|\/)(\.git|node_modules|\.next|dist|build|coverage|vendor|secrets|credentials)(\/|$)/i;
 const IGNORED_FILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/;
+const SENSITIVE_PATHS = /(^|\/)(\.env(?:\.[^/]*)?|credentials?(?:\.[^/]*)?|secrets?(?:\.[^/]*)?|[^/]+\.(?:pem|key|p12|pfx))$/i;
 
 export function filterDiscoveryPaths(paths: readonly string[]): string[] {
-  return paths.filter((path) => !IGNORED_PATHS.test(path) && !IGNORED_FILES.test(path));
+  return paths.filter((path) => !IGNORED_PATHS.test(path) && !IGNORED_FILES.test(path) && !SENSITIVE_PATHS.test(path));
 }
 
 export function chunkDiscoveryPaths(paths: readonly string[], chunkSize = 80): string[][] {
